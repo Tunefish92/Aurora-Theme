@@ -4538,8 +4538,10 @@
        flow): the plugin lifts the category menu up beside the search bar, by distances worked
        out for a page that starts with that bar. Aurora's page heading in between ended up under
        the menu's first entry, so it is left out there; the top bar and the menu still say where
-       you are (#41). */
-    &.tp-on-apps:not(.tp-ca-fixed) body.asga-active #displaybox > .tp-heading {
+       you are (#41). Also while that view loads (the plugin sets asga-pre on the root before
+       the page is drawn), so the heading does not show for a moment and then go. */
+    &.tp-on-apps:not(.tp-ca-fixed) body.asga-active #displaybox > .tp-heading,
+    &.tp-on-apps:not(.tp-ca-fixed).asga-pre #displaybox > .tp-heading {
         display: none;
     }
 
