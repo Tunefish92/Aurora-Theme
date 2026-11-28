@@ -2421,7 +2421,10 @@
     /* ======================================================================
        Apps tab search bar
        ====================================================================== */
-    .searchArea {
+    /* Not for Community Applications 2026.11 and newer (tp-ca-fixed): its search row overlaps
+       the top of the menu's column, and with this padding and background it hid the menu's
+       icon there (#41). */
+    &:not(.tp-ca-fixed) .searchArea {
         align-items: center;
         padding-top: 0.8rem;
         padding-bottom: 0.8rem;
@@ -4466,7 +4469,7 @@
     }
 
     /* Community Applications: its search button as a round button next to the field. */
-    .searchAreaHolder #searchFilter .searchSubmit {
+    &:not(.tp-ca-fixed) .searchAreaHolder #searchFilter .searchSubmit {
         display: grid !important;
         place-items: center;
         width: 4rem !important;
@@ -4480,35 +4483,65 @@
         cursor: pointer;
     }
 
-    .searchAreaHolder #searchFilter .searchSubmit:hover {
+    &:not(.tp-ca-fixed) .searchAreaHolder #searchFilter .searchSubmit:hover {
         border-color: var(--tp-primary);
         color: var(--tp-primary);
     }
 
     /* Community Applications: search field and button in one row at every width (the button
        used to wrap under the field). */
-    .searchAreaHolder #searchFilter {
+    &:not(.tp-ca-fixed) .searchAreaHolder #searchFilter {
         display: flex !important;
         align-items: center;
         gap: 0.6rem;
     }
 
-    .searchAreaHolder #searchFilter .searchSubmit {
+    &:not(.tp-ca-fixed) .searchAreaHolder #searchFilter .searchSubmit {
         position: static !important;
         flex: none;
         margin-left: 0 !important;
+    }
+
+    /* Community Applications 2026.11 and newer pins its search bar, menu and app grid to the
+       window. enhance.js (caLayout) marks the root and tells it where Aurora's heading ends
+       (--ca-header-image-height) and where the content's edges are; here its parts are kept
+       between those edges, clear of Aurora's sidebar (#41). */
+    /* Aurora's search field is a little taller than Community Applications' own, so the menu
+       starts 0.8rem lower and its icon stays clear of the field. */
+    &.tp-ca-fixed {
+        --ca-menu-top-offset: 4.8rem;
+    }
+
+    &.tp-ca-fixed .searchAreaHolder {
+        right: var(--tp-ca-right, 0);
+        left: var(--tp-ca-left, 1rem);
+    }
+
+    &.tp-ca-fixed .ca_display_area {
+        right: var(--tp-ca-right, 0);
+        left: var(--tp-ca-left, 0);
+    }
+
+    /* Modern App Store (its view on: body.asga-active) takes the menu out of its pinned place
+       and moves it down from where the content starts, by Community Applications' own offset.
+       That assumes Unraid's header above the content; here the offset is worked out from where
+       the content really starts, so the menu's first entry lines up with the first row of
+       cards as the plugin means it to (13rem: Community Applications' 4rem to the menu plus
+       the plugin's 9rem down to the cards). */
+    &.tp-ca-fixed body.asga-active .menuItems.menuAdjust {
+        top: calc(var(--ca-header-image-height) + 13rem - var(--tp-ca-content-top, 0px));
     }
 
     /* Community Applications: on wide screens the search bar sits centred in the page title's row,
        as a frosted pill; it still sticks to the top when scrolling. Its holder takes no room,
        so the title moves up beside it. */
     @media (min-width: 1200px) {
-        .searchAreaHolder {
+        &:not(.tp-ca-fixed) .searchAreaHolder {
             top: -2.3rem !important;
             height: 0;
         }
 
-        .searchAreaHolder .searchArea {
+        &:not(.tp-ca-fixed) .searchAreaHolder .searchArea {
             position: relative;
             top: 3.1rem;
             justify-content: center;
@@ -4524,7 +4557,7 @@
             -webkit-backdrop-filter: blur(12px);
         }
 
-        .searchAreaHolder .searchArea > :is(#maxPerPage, .category) {
+        &:not(.tp-ca-fixed) .searchAreaHolder .searchArea > :is(#maxPerPage, .category) {
             margin: 0 !important;
         }
     }
@@ -5741,7 +5774,7 @@
 
         /* Community Applications: on a phone its search button wrapped under the search field
            and hung over the page heading. Field and button stay in one row. */
-        .searchAreaHolder #searchFilter {
+        &:not(.tp-ca-fixed) .searchAreaHolder #searchFilter {
             display: flex !important;
             flex: 1 1 auto;
             align-items: center;
@@ -5751,13 +5784,13 @@
             max-width: calc(100vw - 6.4rem);
         }
 
-        .searchAreaHolder #searchFilter .awesomplete {
+        &:not(.tp-ca-fixed) .searchAreaHolder #searchFilter .awesomplete {
             flex: 1 1 auto;
             width: auto !important;
             min-width: 0;
         }
 
-        .searchAreaHolder #searchFilter .searchSubmit {
+        &:not(.tp-ca-fixed) .searchAreaHolder #searchFilter .searchSubmit {
             position: static !important;
             display: grid !important;
             flex: none;
@@ -5774,7 +5807,7 @@
         /* Below the Apps tab's search bar (enhance.js marks the heading; a body:has() rule for
            this made every change on a page with a heading re-check the whole document, and
            Unraid's readmore on a phone's Docker list took half a minute). */
-        #displaybox .tp-heading.tp-heading-below-search {
+        &:not(.tp-ca-fixed) #displaybox .tp-heading.tp-heading-below-search {
             margin-top: 2.4rem;
         }
 
@@ -6233,12 +6266,12 @@
         }
 
         /* Apps tab: its search bar sticks just below the tab row (5.3rem high) instead of under it. */
-        .searchAreaHolder {
+        &:not(.tp-ca-fixed) .searchAreaHolder {
             top: 5.3rem !important;
         }
 
         @media (min-width: 1200px) {
-            .searchAreaHolder {
+            &:not(.tp-ca-fixed) .searchAreaHolder {
                 top: 3rem !important;
             }
         }
@@ -6279,7 +6312,7 @@
                 gap: 0.8rem;
             }
 
-            .searchAreaHolder {
+            &:not(.tp-ca-fixed) .searchAreaHolder {
                 top: 0 !important;
             }
 

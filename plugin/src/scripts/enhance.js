@@ -3462,6 +3462,54 @@
   }
 
   /**
+   * Apps tab, Community Applications 2026.11 and newer: it pins its search bar, category menu
+   * and app grid to window positions worked out for Unraid's own header and menu (#41). Aurora's
+   * header, page heading and sidebar are elsewhere, so Community Applications is told where its
+   * space starts: the root gets tp-ca-fixed, Community Applications' own --ca-header-image-height
+   * (with --ca-menu-height 0) set to the bottom of Aurora's heading, and --tp-ca-left /
+   * --tp-ca-right to the content's edges and --tp-ca-content-top to the content's top (theme.css
+   * uses them). Measured again when the window, the sidebar or the heading change size, and when
+   * the Modern App Store plugin switches its view. Older versions (search bar in the page's flow) keep
+   * Aurora's earlier rules.
+   */
+  function caLayout() {
+    const box = document.getElementById('displaybox');
+    if (!box || !document.querySelector('.searchAreaHolder .caSearchRowMain') || !document.querySelector('.ca_display_area')) return;
+    const root = document.documentElement;
+    root.classList.add('tp-ca-fixed');
+    const measure = function () {
+      const heading = box.querySelector(':scope > .tp-heading');
+      const area = box.getBoundingClientRect();
+      const style = getComputedStyle(box);
+      const visible = heading && heading.getBoundingClientRect().height > 0;
+      const top = (visible ? heading.getBoundingClientRect().bottom : area.top + parseFloat(style.paddingTop)) + window.scrollY;
+      const left = area.left + parseFloat(style.paddingLeft);
+      const right = document.documentElement.clientWidth - area.right + parseFloat(style.paddingRight);
+      const content = box.querySelector(':scope > .content');
+      const contentTop = content ? content.getBoundingClientRect().top + window.scrollY : top;
+      const values = {
+        '--ca-header-image-height': Math.round(top) + 'px', '--ca-menu-height': '0px',
+        '--tp-ca-left': Math.round(left) + 'px', '--tp-ca-right': Math.max(0, Math.round(right)) + 'px',
+        '--tp-ca-content-top': Math.round(contentTop) + 'px',
+      };
+      Object.keys(values).forEach(function (name) {
+        if (root.style.getPropertyValue(name) !== values[name]) root.style.setProperty(name, values[name]);
+      });
+    };
+    measure();
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(measure);
+      observer.observe(box);
+      const heading = box.querySelector(':scope > .tp-heading');
+      if (heading) observer.observe(heading);
+    }
+    window.addEventListener('resize', measure);
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', measure);
+    // Modern App Store switches its view by a class on the body, which moves the content.
+    new MutationObserver(function () { requestAnimationFrame(measure); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  /**
    * Settings and Tools: a search field above the panels. Typing filters the panels by their
    * name (and page name); sections without a match are hidden with them.
    */
@@ -4968,7 +5016,7 @@
    */
   function start() {
     const info = pageInfo();
-    [function () { topBar(info); }, themeSwitch, function () { serverCard(info); }, function () { pageHeading(info); }, function () { folderViewBeta(info); }, function () { panelFavourites(info); }, function () { panelSearch(info); }, function () { usersPage(info); }, selectLists, lockState, docker, dockerPorts, vmViewSwitch, vmGroups, vmDetails, mainTables, arrayOperations, dashboardSummary, dashboardCharts, dashboardCpu, dashboardCores, dashboardContainers, dashboardUpdates, dockerUpdateWatch, dashboardDockerOrder, dashboardVmGroups, dashboardMemory, dashboardGpu, dashboardVmUsage, dashboardFans, diskLocationBays, sectionRows, externalLinkDialog, caOverlay, helpButton, navTitles, usageBar, navProgress, pluginRecheck, function () { toolText(info); }].forEach(function (enhancer) {
+    [function () { topBar(info); }, themeSwitch, function () { serverCard(info); }, function () { pageHeading(info); }, function () { folderViewBeta(info); }, function () { panelFavourites(info); }, function () { panelSearch(info); }, function () { usersPage(info); }, selectLists, lockState, docker, dockerPorts, vmViewSwitch, vmGroups, vmDetails, mainTables, arrayOperations, dashboardSummary, dashboardCharts, dashboardCpu, dashboardCores, dashboardContainers, dashboardUpdates, dockerUpdateWatch, dashboardDockerOrder, dashboardVmGroups, dashboardMemory, dashboardGpu, dashboardVmUsage, dashboardFans, diskLocationBays, sectionRows, externalLinkDialog, caOverlay, caLayout, helpButton, navTitles, usageBar, navProgress, pluginRecheck, function () { toolText(info); }].forEach(function (enhancer) {
       // One failing enhancer must not stop the others or the page's own scripts.
       try { enhancer(); } catch (error) { console.error('Aurora Theme:', error); }
     });

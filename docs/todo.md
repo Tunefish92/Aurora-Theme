@@ -1,14 +1,12 @@
 # Open work
 
-## FolderView edge cases: two cases red in CI
+## FolderView Plus: folder status cut mid-word next to a wide preview
 
-- **Status:** open, not investigated. Red on main for releases 2026.11.12.1759, 2026.11.14.1944 and 2026.11.17.1926 (released anyway; the FolderView compatibility checks themselves pass).
-- **Reported:** CI, workflow "FolderView edge cases" (`plugin/test/unraid-sim`).
-  - `fv3 overflow scroll`: "[advanced view] 1 state pills past their column: span.state "paused"". First red on dev ae587fd (2026-11-12, the #37 Compose status change); last green e633868 / ff79e2f (2026-11-11).
-  - `plus folder settings`: "[loaded] 1 controls outside the window: span.state.folder-state "6/6 stopped"". First red on dev ff103f8 (2026-11-14, #38 merge); could also be a FolderView Plus change upstream, since CI runs its newest code.
-- **Cause:** unknown. The #37 change (`stateParts()`, Status pill text) is the first suspect for the first case.
-- **Plan:** run `plugin/test/unraid-sim/run.sh --only 'overflow scroll|folder settings'` locally, compare with the run on e633868 and with FolderView Plus at its commit from 2026-11-11.
-- **Done when:** both cases pass on dev in CI.
+- **Status:** open, upstream. Not an Aurora bug; noted because it made CI red from 2026-11-12 to 2026-11-28.
+- **Reported:** CI, "FolderView edge cases", case `plus folder settings`.
+- **Cause:** FolderView Plus 2026.11.12.06 ("Keep Docker folder status labels within their available width") overrides Aurora's `max-width` clamp on `span.folder-state` (enhance.css, "ends in …"), so with a wide preview the label ("7/7 stopped") is cut mid-letter by the plugin's own column, with and without Aurora; in Aurora's wider font about 6 % more. measure.mjs now allows a tenth instead of a twentieth.
+- **Plan:** tell the FolderView Plus author (alexphillips-dev/FolderView-Plus) if the user wants; otherwise nothing.
+- **Done when:** the label ends in "…" or fits again, in both.
 
 ## Group icons for Docker and VM groups (#40)
 
