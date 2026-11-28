@@ -8,7 +8,7 @@ reports what Aurora makes worse.
 git clone --depth 1 -b 7.3 https://github.com/unraid/webgui.git /tmp/webgui
 git clone --depth 1 https://github.com/alexphillips-dev/FolderView-Plus.git /tmp/fvp
 git clone --depth 1 https://github.com/chodeus/folder.view3.git /tmp/fv3
-npm install --no-save --no-package-lock playwright@1.65.0 && npx playwright install --with-deps chromium
+npm install --no-save --no-package-lock playwright@1.65.1 && npx playwright install --with-deps chromium
 sudo -E plugin/test/unraid-sim/run.sh --webgui /tmp/webgui --fvp /tmp/fvp --fv3 /tmp/fv3 --shots /tmp/shots
 ```
 
