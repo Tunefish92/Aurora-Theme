@@ -20,8 +20,9 @@
         --tp-sidebar-line: rgba(255, 255, 255, 0.08);
 
         /* The Apps tab keeps its search bar below a top menu; with the menu in the sidebar it
-           belongs at the very top. */
-        --search-area-top: 0;
+           belongs at the very top. With a unit: Community Applications adds it up in a calc(),
+           which a bare 0 made invalid, so the bar lost its place (#41). */
+        --search-area-top: 0px;
 
         /* The slim top bar sits on the page surface, so its text uses the normal text colours. */
         --header-text-primary: var(--tp-text, var(--text-color));
