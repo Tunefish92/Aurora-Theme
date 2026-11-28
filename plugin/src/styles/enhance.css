@@ -408,6 +408,23 @@ tr.tp-busy .tp-pill:before {
     to { transform: rotate(360deg); }
 }
 
+/* Apps tab, sidebar layout: while Community Applications updates its catalogue it dims the
+   header (class "dim": half opacity and a greyscale filter). A filter makes an element the
+   reference for pinned children, so Unraid's logo, which Aurora pins over the sidebar from
+   inside the header, jumped into the top bar for as long as that took. The header keeps the
+   dimming without the filter. */
+.tp-sidebar #header.dim {
+    filter: none;
+}
+
+/* Modern App Store: its "no GitHub token" notice sits above the app grid, whose title the plugin
+   pulls up with a negative margin to line it up with the menu; the title ("All Apps") ended
+   up under the notice, with and without Aurora. While the notice shows, the grid starts below
+   it. */
+.tp-on-apps body.asga-active .ghstars-warning ~ #asga-view {
+    margin-top: 0 !important;
+}
+
 /* Apps tab with the Modern App Store plugin: until its view is drawn the plugin hides Community
    Applications' search bar and menu and Unraid's own loading animation (html.asga-pre without
    .asga-ready), so the page stayed empty for as long as the catalogue took. A spinner shows in
