@@ -2387,6 +2387,30 @@
         text-align: left;
     }
 
+    /* A plugin's description (its README) may hold text that cannot wrap, such as a long web
+       address, or a wide image, code block or table. The list then grew wider than its frame,
+       and the "Uninstall" column with the Remove button was cut off at the right. Such text
+       wraps anywhere, and wide parts are kept to the column. */
+    table.plugins td:nth-child(2) {
+        overflow-wrap: anywhere;
+    }
+
+    table.plugins .desc_readmore :is(img, video, iframe) {
+        max-width: min(100%, 48rem);
+        height: auto;
+    }
+
+    table.plugins .desc_readmore :is(pre, code) {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    table.plugins .desc_readmore table {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
     /* Long text blocks across the webGUI read better left-aligned than justified. */
     p:where(:not(.unapi *)) {
         text-align: left;
