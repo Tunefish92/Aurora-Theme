@@ -3474,6 +3474,9 @@
    */
   function caLayout() {
     const box = document.getElementById('displaybox');
+    // The Modern App Store plugin (its loader sets this on every page): theme.css then leaves
+    // the search bar where Community Applications puts it, for the plugin's controls.
+    if (window.__modernAppStore && document.querySelector('.searchAreaHolder')) document.documentElement.classList.add('tp-modern-appstore');
     if (!box || !document.querySelector('.searchAreaHolder .caSearchRowMain') || !document.querySelector('.ca_display_area')) return;
     const root = document.documentElement;
     root.classList.add('tp-ca-fixed');

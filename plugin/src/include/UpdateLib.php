@@ -12,6 +12,9 @@ const AURORA_RELEASE_API = 'https://api.github.com/repos/' . AURORA_REPO . '/rel
 const AURORA_RELEASES_API = 'https://api.github.com/repos/' . AURORA_REPO . '/releases?per_page=30';
 const AURORA_RELEASE_PLG = 'https://github.com/' . AURORA_REPO . '/releases/latest/download/' . AURORA_PLUGIN . '.plg';
 const AURORA_RELEASES_PAGE = 'https://github.com/' . AURORA_REPO . '/releases';
+// The .plg on the dev branch: every dev build is committed there (plugin/release.py --dev), and
+// after a stable release the branch carries that release. Read when the API cannot be asked.
+const AURORA_DEV_PLG = 'https://raw.githubusercontent.com/' . AURORA_REPO . '/dev/' . AURORA_PLUGIN . '.plg';
 
 /** One setting: the user's value, else the plugin's default (as Unraid's parse_plugin_cfg() does). */
 function aurora_setting(string $key): string
@@ -83,6 +86,28 @@ function aurora_github_api(string $url)
     return $status === 0 ? json_decode(implode("\n", $output), true) : null;
 }
 
+/**
+ * The newest build on the dev branch, read from the branch's .plg and not from the GitHub API:
+ * ['version', 'page', 'plg' => that version's release file] or null. The API allows 60 requests
+ * an hour for a whole internet address; past that the dev channel found "no updates", because
+ * only the API lists dev builds (pre-releases).
+ */
+function aurora_dev_branch_release(): ?array
+{
+    $file = tempnam('/tmp', 'aurora-dev-');
+    exec('/usr/bin/curl -fsSL --max-time 60 -o ' . escapeshellarg($file) . ' ' . escapeshellarg(AURORA_DEV_PLG) . ' 2>/dev/null', $output, $status);
+    $version = $status === 0 ? aurora_plg_version($file) : '';
+    @unlink($file);
+    if (!preg_match('/^\d{4}\.\d{2}\.\d{2}\.\d{4}(-dev)?$/', $version)) {
+        return null;
+    }
+    return [
+        'version' => $version,
+        'page' => AURORA_RELEASES_PAGE . '/tag/v' . $version,
+        'plg' => 'https://github.com/' . AURORA_REPO . '/releases/download/v' . $version . '/' . AURORA_PLUGIN . '.plg',
+    ];
+}
+
 /** ['version', 'page', 'plg'] of one release from the GitHub API, or null when it has no valid .plg. */
 function aurora_release_info($data): ?array
 {
@@ -109,13 +134,15 @@ function aurora_release_info($data): ?array
 function aurora_latest_release(string $channel = ''): array
 {
     // Dev channel: the newest of the recent releases, dev builds (pre-releases) included. If the
-    // list cannot be read, the newest stable release is the answer.
+    // list cannot be read (the API's hourly limit), the dev branch's .plg tells the newest build;
+    // failing that too, the newest stable release is the answer.
     if (($channel ?: aurora_channel()) === 'dev') {
         $newest = null;
         foreach ((array) aurora_github_api(AURORA_RELEASES_API) as $data) {
             $release = aurora_release_info($data);
             if ($release && $release['plg'] && (!$newest || strcmp($release['version'], $newest['version']) > 0)) $newest = $release;
         }
+        $newest = $newest ?: aurora_dev_branch_release();
         if ($newest) return $newest;
     }
     $release = aurora_release_info(aurora_github_api(AURORA_RELEASE_API));

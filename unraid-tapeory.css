@@ -4532,16 +4532,29 @@
         top: calc(var(--ca-header-image-height) + 13rem - var(--tp-ca-content-top, 0px));
     }
 
+    /* Modern App Store's view on the released Community Applications (search bar in the page's
+       flow): the plugin lifts the category menu up beside the search bar, by distances worked
+       out for a page that starts with that bar. Aurora's page heading in between ended up under
+       the menu's first entry, so it is left out there; the top bar and the menu still say where
+       you are (#41). */
+    &.tp-on-apps:not(.tp-ca-fixed) body.asga-active #displaybox > .tp-heading {
+        display: none;
+    }
+
     /* Community Applications: on wide screens the search bar sits centred in the page title's row,
        as a frosted pill; it still sticks to the top when scrolling. Its holder takes no room,
-       so the title moves up beside it. */
+       so the title moves up beside it.
+       Not with the Modern App Store plugin installed (tp-modern-appstore, set by enhance.js):
+       it sets the bar's margins itself and places its switch and buttons against the bar's
+       right end, which pushed the pill over the heading and the controls on top of each
+       other; the bar keeps Community Applications' own full-width place then (#41). */
     @media (min-width: 1200px) {
-        &:not(.tp-ca-fixed) .searchAreaHolder {
+        &:not(.tp-ca-fixed, .tp-modern-appstore) .searchAreaHolder {
             top: -2.3rem !important;
             height: 0;
         }
 
-        &:not(.tp-ca-fixed) .searchAreaHolder .searchArea {
+        &:not(.tp-ca-fixed, .tp-modern-appstore) .searchAreaHolder .searchArea {
             position: relative;
             top: 3.1rem;
             justify-content: center;
@@ -4557,7 +4570,7 @@
             -webkit-backdrop-filter: blur(12px);
         }
 
-        &:not(.tp-ca-fixed) .searchAreaHolder .searchArea > :is(#maxPerPage, .category) {
+        &:not(.tp-ca-fixed, .tp-modern-appstore) .searchAreaHolder .searchArea > :is(#maxPerPage, .category) {
             margin: 0 !important;
         }
     }
