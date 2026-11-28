@@ -93,7 +93,9 @@ check "stored on the flash drive" "$(ls "$icons")" "$sha.png"
 check "served" "$(curl -s -b "$cookie" "$base/group-icons.php?file=$sha.png" | cmp -s - "$png" && echo same)" "same"
 check "served as an image only" "$(curl -s -o /dev/null -D - -b "$cookie" "$base/group-icons.php?file=$sha.png" | grep -ciE '^(content-type: image/png|x-content-type-options: nosniff|content-security-policy: default-src .none.; sandbox)')" "3"
 check "not logged in: no image" "$(curl -s -o /dev/null -w '%{http_code}' "$base/group-icons.php?file=$sha.png")" "401"
-check "without csrf_token: refused" "$(NO_TOKEN=1 post group-icons.php --data-urlencode action=upload --data-urlencode "data=$(base64 -w0 "$png")" -o /dev/null -w '%{http_code}')" "403"
+# Unraid 7.3 ends such a request with an empty answer, newer code with status 403; either way
+# nothing may be stored.
+check "without csrf_token: refused" "$(NO_TOKEN=1 post group-icons.php --data-urlencode action=upload --data-urlencode "data=$(base64 -w0 "$png")" | grep -c '"icon"')" "0"
 check "not an image: refused" "$(post group-icons.php --data-urlencode action=upload --data-urlencode "data=$(printf '<svg><script>1</script></svg>' | base64 -w0)")" '{"error":"This is not a PNG, JPEG, GIF or WebP image."}'
 check "over 1 MB: refused" "$(head -c 1100000 /dev/zero | base64 -w0 | sed 's/^/action=upload\&data=/' | curl -s -m 30 -b "$cookie" --data-urlencode "csrf_token=$token" --data @- "$base/group-icons.php")" '{"error":"The image is larger than 1 MB."}'
 check "not base64: refused" "$(post group-icons.php --data-urlencode action=upload --data-urlencode 'data=***')" '{"error":"No image was received."}'
