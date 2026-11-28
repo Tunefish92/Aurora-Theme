@@ -90,8 +90,15 @@ function endpoints(log) {
     const forward = async route => {
         const request = route.request();
         const url = new URL(request.url());
-        const response = await route.fetch({ url: stack + url.pathname + url.search, headers: { ...request.headers(), cookie: stackCookie } });
-        return route.fulfill({ response });
+        // A tab closed while one of its requests (an icon) is still on its way ends that request
+        // with an error; that is not a failure of the check.
+        try {
+            const response = await route.fetch({ url: stack + url.pathname + url.search, headers: { ...request.headers(), cookie: stackCookie } });
+            return await route.fulfill({ response });
+        } catch (error) {
+            if (!/disposed|closed/i.test(String(error && error.message))) throw error;
+            return undefined;
+        }
     };
     const answer = (route, status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
     return [
