@@ -4468,8 +4468,10 @@
         -webkit-box-orient: vertical;
     }
 
-    /* Community Applications: its search button as a round button next to the field. */
-    &:not(.tp-ca-fixed) .searchAreaHolder #searchFilter .searchSubmit {
+    /* Community Applications: its search button as a round button next to the field. Not in
+       Modern App Store's view (body.asga-active), which draws field and button as one joined
+       control of its own height; a round button beside that field did not fit it (#41). */
+    &:not(.tp-ca-fixed) body:not(.asga-active) .searchAreaHolder #searchFilter .searchSubmit {
         display: grid !important;
         place-items: center;
         width: 4rem !important;
@@ -4483,20 +4485,20 @@
         cursor: pointer;
     }
 
-    &:not(.tp-ca-fixed) .searchAreaHolder #searchFilter .searchSubmit:hover {
+    &:not(.tp-ca-fixed) body:not(.asga-active) .searchAreaHolder #searchFilter .searchSubmit:hover {
         border-color: var(--tp-primary);
         color: var(--tp-primary);
     }
 
     /* Community Applications: search field and button in one row at every width (the button
        used to wrap under the field). */
-    &:not(.tp-ca-fixed) .searchAreaHolder #searchFilter {
+    &:not(.tp-ca-fixed) body:not(.asga-active) .searchAreaHolder #searchFilter {
         display: flex !important;
         align-items: center;
         gap: 0.6rem;
     }
 
-    &:not(.tp-ca-fixed) .searchAreaHolder #searchFilter .searchSubmit {
+    &:not(.tp-ca-fixed) body:not(.asga-active) .searchAreaHolder #searchFilter .searchSubmit {
         position: static !important;
         flex: none;
         margin-left: 0 !important;
@@ -5787,7 +5789,7 @@
 
         /* Community Applications: on a phone its search button wrapped under the search field
            and hung over the page heading. Field and button stay in one row. */
-        &:not(.tp-ca-fixed) .searchAreaHolder #searchFilter {
+        &:not(.tp-ca-fixed) body:not(.asga-active) .searchAreaHolder #searchFilter {
             display: flex !important;
             flex: 1 1 auto;
             align-items: center;
@@ -5797,13 +5799,13 @@
             max-width: calc(100vw - 6.4rem);
         }
 
-        &:not(.tp-ca-fixed) .searchAreaHolder #searchFilter .awesomplete {
+        &:not(.tp-ca-fixed) body:not(.asga-active) .searchAreaHolder #searchFilter .awesomplete {
             flex: 1 1 auto;
             width: auto !important;
             min-width: 0;
         }
 
-        &:not(.tp-ca-fixed) .searchAreaHolder #searchFilter .searchSubmit {
+        &:not(.tp-ca-fixed) body:not(.asga-active) .searchAreaHolder #searchFilter .searchSubmit {
             position: static !important;
             display: grid !important;
             flex: none;
