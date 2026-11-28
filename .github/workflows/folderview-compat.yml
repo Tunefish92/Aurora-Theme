@@ -97,6 +97,15 @@ jobs:
           node plugin/test/plugin_controls.mjs
           THEME=white node plugin/test/plugin_controls.mjs
 
+      # Plugins page: a description that cannot wrap must not push the Remove button out of view.
+      - name: Check Plugins table
+        if: matrix.plugin == 'fvplus'
+        env:
+          UNRAID_WEBGUI: ${{ runner.temp }}/webgui
+        run: |
+          node plugin/test/plugins_table.mjs
+          THEME=white node plugin/test/plugins_table.mjs
+
       # Group icons (#40): the browser side on FolderView3's host pages, the server side in PHP
       # (the runner image brings PHP 8.3), and both through a server set up like Unraid's
       # (nginx with Unraid's login check, PHP-FPM with its csrf check; Docker).
