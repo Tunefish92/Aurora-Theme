@@ -78,6 +78,11 @@ export function snapshot() {
     for (const pill of content.querySelectorAll('td .tp-pill, td .inner > span.state')) {
         if (!visible(pill)) continue;
         const cell = pill.closest('td');
+        // Not in a strip that scrolls sideways inside its cell (FolderView3's "scroll" preview):
+        // which of its members are scrolled out of view is the plugin's layout, not a spill.
+        let strip = pill.parentElement;
+        while (strip && strip !== cell && !(/(auto|scroll)/.test(getComputedStyle(strip).overflowX) && strip.scrollWidth > strip.clientWidth + 2)) strip = strip.parentElement;
+        if (strip && strip !== cell) continue;
         if (pill.getBoundingClientRect().right > cell.getBoundingClientRect().right + 2) result.spilled.push(name(pill));
     }
     /**
@@ -254,8 +259,11 @@ export function compare(alone, aurora, page = {}) {
         if (spilled.length) problems.push(at + `${spilled.length} state pills past their column: ` + spilled.slice(0, 4).join(', '));
         const covered = fresh('covered');
         if (covered.length) problems.push(at + `${covered.length} controls covered: ` + covered.slice(0, 4).join(', '));
-        // Cut off as far as without Aurora (to a twentieth of its width) is not worse.
-        const offscreen = fresh('offscreen').filter(item => !(item in (base.cutShare || {})) || step.cutShare[item] < base.cutShare[item] - 0.05);
+        // Cut off as far as without Aurora (to a tenth of its width) is not worse. A tenth: what
+        // the plugin itself cuts mid-word (FolderView Plus's folder status next to a wide
+        // preview, since its 2026.11.12.06) loses a few pixels more in Aurora's wider font,
+        // 6 % of a 60 px label; a twentieth failed on that.
+        const offscreen = fresh('offscreen').filter(item => !(item in (base.cutShare || {})) || step.cutShare[item] < base.cutShare[item] - 0.1);
         if (offscreen.length) problems.push(at + `${offscreen.length} controls outside the window: ` + offscreen.slice(0, 4).join(', '));
     });
     return problems;
