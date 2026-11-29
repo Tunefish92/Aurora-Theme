@@ -2531,11 +2531,11 @@
     }
 
     #tblDiskLocation .grid-container > div,
-    #tblDiskLocation .flex-container-layout_h {
+    #tblDiskLocation :is(.flex-container-layout_h, .flex-container-layout_v) {
         margin: 0;
     }
 
-    #tblDiskLocation .flex-container-layout_h > div {
+    #tblDiskLocation :is(.flex-container-layout_h, .flex-container-layout_v) > div {
         box-sizing: border-box;
         display: flex;
         flex-direction: row;
@@ -2553,13 +2553,24 @@
         transition: transform 0.35s var(--tp-ease), border-color 0.35s var(--tp-ease), box-shadow 0.35s var(--tp-ease);
     }
 
-    #tblDiskLocation .flex-container-layout_h > div:hover {
+    #tblDiskLocation :is(.flex-container-layout_h, .flex-container-layout_v) > div:hover {
         border-color: var(--tp-primary);
         box-shadow: var(--tp-shadow-sm);
         transform: translateY(-1px);
     }
 
-    #tblDiskLocation .flex-container-middle_h {
+    /* Bays of a group with standing drives ("vertical" tray direction): the same card, standing,
+       with the state dot above the bay number (#42) */
+    #tblDiskLocation .flex-container-layout_v > div {
+        flex-direction: column;
+        justify-content: center;
+        gap: 0.4rem;
+        width: 4.8rem !important;
+        height: 6rem !important;
+        padding: 0.6rem 0;
+    }
+
+    #tblDiskLocation :is(.flex-container-middle_h, .flex-container-middle_v) {
         display: none;
     }
 
@@ -2583,33 +2594,33 @@
     /* Empty bays fade back; bays with a drive take the colour of its state (the colours of the
        bay's orbs, listed by enhance.js in data-tp-orbs; without page enhancements the bays keep
        the plugin's look). */
-    #tblDiskLocation .flex-container-layout_h > div[data-tp-orbs~="grey"] {
+    #tblDiskLocation :is(.flex-container-layout_h, .flex-container-layout_v) > div[data-tp-orbs~="grey"] {
         opacity: 0.55;
     }
 
-    #tblDiskLocation .flex-container-layout_h > div[data-tp-orbs~="grey"] .flex-container-end b {
+    #tblDiskLocation :is(.flex-container-layout_h, .flex-container-layout_v) > div[data-tp-orbs~="grey"] .flex-container-end b {
         color: var(--tp-muted);
         font-weight: 500;
     }
 
-    #tblDiskLocation .flex-container-layout_h > div[data-tp-orbs~="green"] {
+    #tblDiskLocation :is(.flex-container-layout_h, .flex-container-layout_v) > div[data-tp-orbs~="green"] {
         border-color: var(--tp-success-text);
         background: color-mix(in srgb, var(--tp-success-bg) 70%, var(--tp-subtle)) !important;
     }
 
-    #tblDiskLocation .flex-container-layout_h > div[data-tp-orbs~="yellow"] {
+    #tblDiskLocation :is(.flex-container-layout_h, .flex-container-layout_v) > div[data-tp-orbs~="yellow"] {
         border-color: var(--tp-warn-text);
         background: color-mix(in srgb, var(--tp-warn-bg) 80%, var(--tp-subtle)) !important;
         box-shadow: 0 0 0 3px color-mix(in srgb, var(--tp-warn-text) 18%, transparent);
     }
 
-    #tblDiskLocation .flex-container-layout_h > div[data-tp-orbs~="red"] {
+    #tblDiskLocation :is(.flex-container-layout_h, .flex-container-layout_v) > div[data-tp-orbs~="red"] {
         border-color: var(--tp-danger);
         background: color-mix(in srgb, var(--tp-danger-soft) 100%, var(--tp-subtle)) !important;
         box-shadow: 0 0 0 3px var(--tp-danger-soft);
     }
 
-    #tblDiskLocation .flex-container-layout_h > div[data-tp-orbs~="blue"] {
+    #tblDiskLocation :is(.flex-container-layout_h, .flex-container-layout_v) > div[data-tp-orbs~="blue"] {
         border-color: var(--tp-primary);
         background: color-mix(in srgb, var(--tp-primary-soft) 100%, var(--tp-subtle)) !important;
     }

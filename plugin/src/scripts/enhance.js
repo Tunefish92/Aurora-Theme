@@ -3425,7 +3425,7 @@
   function diskLocationBays() {
     const tile = document.getElementById('tblDiskLocation');
     if (!tile) return;
-    tile.querySelectorAll('.flex-container-layout_h > div').forEach(function (bay) {
+    tile.querySelectorAll(':is(.flex-container-layout_h, .flex-container-layout_v) > div').forEach(function (bay) {
       const colours = [];
       bay.querySelectorAll('i.orb-disklocation').forEach(function (orb) {
         const colour = (orb.className.match(/\b(grey|green|yellow|red|blue)-orb-disklocation\b/) || [])[1];
