@@ -1215,16 +1215,70 @@
         letter-spacing: -0.01em;
     }
 
+    /* Community Applications' buttons: on the app cards ("Info", "Support", "Install" /
+       "Actions"; "Docker Hub", "Similar") and in the app panel ("Install", "Support", "Pin App",
+       "All Apps", "Profile", "Favourite", "CLOSE", ...). The released Community Applications
+       paints them with a glossy two-way gradient, a 15px corner and an orange hover, the
+       newest with a grey tint and orange / red action buttons, and both set the text colour
+       with !important. They now look exactly like the theme's other buttons (see "Buttons"):
+       the same variables, border, pill, font, size and hover. Like those they do not move on
+       hover. Only looks are set here; where Community Applications places a button stays. */
     .caButton {
-        border: 1px solid var(--tp-input-border);
+        padding: 8px 16px;
+        border: var(--button-border);
         border-radius: var(--tp-r-full);
+        color: var(--button-text-color) !important;
+        background: var(--button-background) !important;
+        background-size: auto;
+        box-shadow: none;
         font-family: var(--tp-font-heading);
+        font-size: 1.2rem;
         font-weight: 600;
+        line-height: 1.6rem;
+        letter-spacing: 0;
+        text-decoration: none;
+        text-transform: none;
+        transition: box-shadow 0.35s var(--tp-ease), border-color 0.35s var(--tp-ease), color 0.35s var(--tp-ease);
     }
 
     .caButton:hover {
         border-color: var(--tp-primary);
+        color: var(--hover-button-text-color) !important;
+        background: var(--hover-button-background) !important;
+        box-shadow: var(--tp-shadow-sm);
+    }
+
+    /* The label is often a link or span inside the button, which Community Applications
+       colours on its own. */
+    .caButton :is(a, span) {
+        color: inherit !important;
+        text-decoration: none;
+    }
+
+    .caButton:focus-visible {
+        outline: 2px solid var(--tp-primary);
+        outline-offset: 2px;
+    }
+
+    /* The app's main action ("Install", or "Actions" when there are several) takes the theme's
+       primary style, as "Check" / "Start" on Main's Array Operation cards (.tp-op-primary): the
+       accent gradient with a glow, and on hover the outline of the theme's other buttons.
+       On the cards that is .actionsButton (not Docker Hub's "Similar"), in the newest
+       Community Applications .infoButtonAction; in the app panel .actionsPopup, and in the
+       newest one's sticky row (where .actionsPopup is every action) only .actionsInstall. */
+    :is(.actionsButton:not(.similarSearch), .infoButtonAction, .actionsPopup:not(.popupStickyActions > *),
+        .popupStickyActions > .actionsInstall).caButton:not(:hover) {
+        border-color: transparent;
         color: var(--tp-primary-text) !important;
+        background: var(--tp-gradient) !important;
+        box-shadow: 0 10px 22px -14px var(--tp-primary);
+    }
+
+    /* On a card the buttons sit in one row with a small gap. The row stays a block: the type,
+       favourite and pin icons in it are floated right. */
+    .ca_bottomLine .caButton {
+        margin: 0 0.6rem 0 0;
+        vertical-align: middle;
     }
 
     /* ======================================================================
