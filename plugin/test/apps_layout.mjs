@@ -44,6 +44,21 @@ function parts() {
     };
 }
 
+/** In the page: where the buttons in the open app panel's header are, and the description under them. */
+function panelHeader() {
+    const info = document.querySelector('.ca_popupIconArea > .popupInfo');
+    const description = document.querySelector('.popupDescription');
+    if (!info || !description) return null;
+    const boxes = [...info.querySelectorAll('.caButton')].map(node => node.getBoundingClientRect()).filter(box => box.width);
+    return {
+        piled: boxes.some((a, first) => boxes.some((b, second) => second > first && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)),
+        buttonBottom: Math.round(Math.max(...boxes.map(box => box.bottom))),
+        buttonRight: Math.round(Math.max(...boxes.map(box => box.right))),
+        descriptionTop: Math.round(description.getBoundingClientRect().top),
+        right: Math.round(info.getBoundingClientRect().right),
+    };
+}
+
 const browser = await loadPlaywright(repo).chromium.launch();
 const problems = [];
 for (const modern of [true, false]) {
@@ -89,6 +104,34 @@ for (const modern of [true, false]) {
         }
         await context.close();
     }
+}
+// The app panel that opens from a card, at desktop and phone width: its buttons must not pile
+// up on each other or run into the description below them (they wrap on a phone).
+for (const width of [1551, 390]) {
+    const label = `${ca} Community Applications, ${layout} layout, app panel, ${width} px`;
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    await context.addInitScript(() => { try { localStorage.setItem('asga_view_off', '1'); } catch (error) { /* storage blocked */ } });
+    const tab = await context.newPage();
+    await tab.goto(origin + '/Apps', { waitUntil: 'load' });
+    for (let dialog = 0; dialog < 3; dialog++) await tab.locator('.sweet-alert button.confirm:visible').first().click({ timeout: 4000 }).catch(() => {});
+    const ready = await tab.waitForFunction(() => document.querySelectorAll('.mainArea .ca_holder').length > 3, null, { timeout: 90000 }).then(() => true, () => false);
+    if (!ready) {
+        console.log(`note ${label}: Community Applications' feed did not load; panel not checked`);
+        await context.close();
+        continue;
+    }
+    await tab.locator('.ca_holder .caButton:visible').first().click();
+    const opened = await tab.waitForSelector('.ca_popupIconArea > .popupInfo .caButton', { timeout: 15000 }).then(() => true, () => false);
+    await tab.waitForTimeout(1500);
+    const panel = opened && await tab.evaluate(panelHeader);
+    if (!panel) problems.push(`${label}: the panel did not open`);
+    else {
+        if (panel.piled) problems.push(`${label}: buttons in the header lie on top of each other`);
+        if (panel.buttonBottom > panel.descriptionTop + 1) problems.push(`${label}: the header's buttons (bottom ${panel.buttonBottom}) run into the description (top ${panel.descriptionTop})`);
+        if (panel.buttonRight > panel.right + 1) problems.push(`${label}: a header button runs past the panel's right edge`);
+    }
+    if (shots) await tab.screenshot({ path: path.join(shots, `apps-${ca}-${layout}-panel-${width}.png`) });
+    await context.close();
 }
 await browser.close();
 if (problems.length) {

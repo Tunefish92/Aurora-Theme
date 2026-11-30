@@ -161,6 +161,7 @@
     --tp-input-border: #d7dbe3;
     --tp-primary: #2563eb;
     --tp-primary-ii: #06b6d4;
+    --tp-gradient-end: #0b7fa0;
     --tp-primary-soft: rgba(37, 99, 235, 0.1);
     --tp-tab-active: #ffffff;
     --tp-primary-text: #ffffff;
@@ -235,7 +236,10 @@
 :root:is(.Theme--black, .Theme--white) {
     --tp-font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
     --tp-font-heading: "Space Grotesk", var(--tp-font-body);
-    --tp-gradient: linear-gradient(135deg, var(--tp-primary), var(--tp-primary-ii));
+    /* The accent gradient carries button text (--tp-primary-text), so it ends in
+       --tp-gradient-end where --tp-primary-ii would be too light behind that text (White:
+       white text on cyan). */
+    --tp-gradient: linear-gradient(135deg, var(--tp-primary), var(--tp-gradient-end, var(--tp-primary-ii)));
     --tp-r-sm: 8px;
     --tp-r-md: 12px;
     --tp-r-full: 999px;
@@ -1279,6 +1283,43 @@
     .ca_bottomLine .caButton {
         margin: 0 0.6rem 0 0;
         vertical-align: middle;
+    }
+
+    /* The app panel's header in the released Community Applications: the name, author and
+       buttons sit in a box placed over a header of a fixed height, so buttons that wrap (a
+       phone, a long translation) piled up without a gap and ran into the description below.
+       Here the header grows with its content and wrapped buttons keep a gap, which is what the
+       coming Community Applications does itself (left alone: .tp-ca-fixed). */
+    &:not(.tp-ca-fixed) .ca_popupIconArea {
+        display: flex;
+        align-items: flex-start;
+        gap: 1.6rem;
+        height: auto;
+        min-height: 15.5rem;
+    }
+
+    &:not(.tp-ca-fixed) .ca_popupIconArea > .popupIcon {
+        flex: none;
+    }
+
+    &:not(.tp-ca-fixed) .ca_popupIconArea > .popupInfo {
+        position: static;
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem 1rem;
+        min-width: 0;
+        padding-top: 3rem;
+    }
+
+    &:not(.tp-ca-fixed) .ca_popupIconArea > .popupInfo > :is(.popupName, .popupAuthorMain, .popupMaintainerLine, .ca_red) {
+        flex-basis: 100%;
+        margin-block: 0;
+    }
+
+    &:not(.tp-ca-fixed) .ca_popupIconArea > .popupInfo > .caButton {
+        margin: 0;
     }
 
     /* ======================================================================

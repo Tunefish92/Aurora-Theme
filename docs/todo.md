@@ -21,3 +21,14 @@
   - [ ] On the test VM: Unraid's CSRF check on the multipart upload, nginx/PHP upload limits, fetching from the VM, the real Docker and VMs tabs (needs array + Docker; the trial is expired).
   - [ ] Sidebar layout and a real phone (only the top layout and a 390 px window were checked).
 - **Done when:** a group's icon can be set from all four sources on both tabs, shows on the tabs and the Dashboard in Black and White, top and sidebar, at phone width, and survives a reload.
+
+## Apps tab and login page: seen while checking pull request #43, not fixed
+
+- **Status:** open, none of it caused by #43.
+- **Reported:** own review, 2026-11-30, fake Unraid 7.3 server (`apps_layout.sh`).
+- **Cause / Plan:**
+  - [ ] Login page, dark variant with the theme's accent: login.css has no `--tp-primary-text`, so the Sign In button prints white on the blue-to-cyan gradient (about 1.8 : 1 at the cyan end). login.css has its own variables; `--tp-gradient-end` from theme.css does not reach it.
+  - [ ] Apps tab at phone width (390 px), released Community Applications with Modern App Store: the search and view-switch row lies over Aurora's page heading.
+  - [ ] Coming Community Applications (repository `source/`) with Modern App Store: its Info and Settings buttons at the top right sit under the plugin's "Modern view" switch. Wait for the release before fixing.
+- **Done when:** each is fixed or decided against.
+

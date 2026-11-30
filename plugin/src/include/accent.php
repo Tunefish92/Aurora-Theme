@@ -38,3 +38,16 @@ function aurora_accent_text(string $hex): string
     $dark = aurora_accent_luminance('#06101f');
     return (1.05 / ($light + 0.05)) >= (($light + 0.05) / ($dark + 0.05)) ? '#ffffff' : '#06101f';
 }
+
+/**
+ * Where the accent gradient ends for a custom accent, as a CSS colour: buttons print their text
+ * on that gradient, so under white text it runs to a darker shade of the accent and under
+ * near-black text to a lighter one. The text is never harder to read at the gradient's end than
+ * on the accent itself.
+ */
+function aurora_accent_gradient_end(string $hex): string
+{
+    return aurora_accent_text($hex) === '#ffffff'
+        ? "color-mix(in oklab, $hex 78%, black)"
+        : "color-mix(in oklab, $hex 62%, white)";
+}
