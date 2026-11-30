@@ -29,7 +29,19 @@ function parts() {
     const display = document.getElementById('displaybox');
     const style = getComputedStyle(display);
     const area = display.getBoundingClientRect();
+    // The first card's button row: the gap to the text above it and to the description below.
+    let row = null;
+    for (const card of document.querySelectorAll('.mainArea .ca_holder')) {
+        const button = card.querySelector('.ca_bottomLine .caButton');
+        const description = card.querySelector('.cardDescription, .cardDesc');
+        const texts = [...card.querySelectorAll('.ca_applicationName, .ca_author, .cardCategory, .ca_categories')].filter(node => node.getBoundingClientRect().height);
+        if (!button || !description || !texts.length || !button.getBoundingClientRect().width) continue;
+        const above = Math.max(...texts.map(node => node.getBoundingClientRect().bottom));
+        row = { above: Math.round(button.getBoundingClientRect().top - above), below: Math.round(description.getBoundingClientRect().top - button.getBoundingClientRect().bottom) };
+        break;
+    }
     return {
+        row,
         marked: document.documentElement.classList.contains('tp-ca-fixed'),
         modern: document.body.classList.contains('asga-active'),
         contentLeft: area.left + parseFloat(style.paddingLeft),
@@ -97,6 +109,10 @@ for (const modern of [true, false]) {
             if (now[name] && now[name].left < now.contentLeft - 1) fail(`${name} starts at ${Math.round(now[name].left)} px, left of the content (${Math.round(now.contentLeft)} px), under the sidebar or off the page`);
             if (now[name] && now[name].right > now.contentRight + 1) fail(`${name} runs past the content's right edge`);
         }
+        // Community Applications' cards: the buttons keep clear of the text above and the
+        // description below, and sit midway between them.
+        if (now.row && (now.row.above < 4 || now.row.below < 4)) fail(`a card's buttons touch the text around them (${now.row.above} px above, ${now.row.below} px below)`);
+        if (now.row && Math.abs(now.row.above - now.row.below) > 6) fail(`a card's buttons are not centred between the text above and the description (${now.row.above} px above, ${now.row.below} px below)`);
         if (errors.length) fail('script errors: ' + [...new Set(errors)].join('; '));
         if (shots) {
             fs.mkdirSync(shots, { recursive: true });

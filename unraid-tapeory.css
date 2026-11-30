@@ -1285,6 +1285,21 @@
         vertical-align: middle;
     }
 
+    /* Community Applications places the row right under the card's category line, sized for its
+       own smaller buttons: these taller ones touched the text above and left twice the gap to
+       the description. In the released Community Applications the row moves down to sit midway
+       between the two (the coming one has no category line and is already centred:
+       .tp-ca-fixed). The type, favourite and pin icons at the row's right are as tall as the
+       buttons, so their symbols line up with the button text. */
+    &:not(.tp-ca-fixed) .ca_bottomLine {
+        translate: 0 1rem;
+    }
+
+    .ca_bottomLine > span {
+        padding-top: 0;
+        line-height: 3.4rem;
+    }
+
     /* The app panel's header in the released Community Applications: the name, author and
        buttons sit in a box placed over a header of a fixed height, so buttons that wrap (a
        phone, a long translation) piled up without a gap and ran into the description below.
