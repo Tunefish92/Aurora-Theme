@@ -59,7 +59,7 @@ if ($auroraHex !== ''):
     }
 ?>
 <style id="aurora-accent">
-:root:root:root { --tp-primary: <?= $auroraHex ?>; --tp-primary-ii: color-mix(in oklab, <?= $auroraHex ?> 62%, white); --tp-primary-soft: color-mix(in srgb, <?= $auroraHex ?> 15%, transparent); --tp-primary-text: <?= $auroraOnAccent ?>; }
+:root:root:root { --tp-primary: <?= $auroraHex ?>; --tp-primary-ii: color-mix(in oklab, <?= $auroraHex ?> 62%, white); --tp-primary-soft: color-mix(in srgb, <?= $auroraHex ?> 15%, transparent); --tp-primary-text: <?= $auroraOnAccent ?>; --tp-gradient-end: <?= aurora_accent_gradient_end($auroraHex) ?>; }
 .unapi:not(#tp-none):not(#tp-none) { <?= implode(' ', $auroraScale) ?> }
 </style>
 <?php endif; ?>
