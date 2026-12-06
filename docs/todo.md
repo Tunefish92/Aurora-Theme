@@ -32,3 +32,35 @@
   - [ ] Coming Community Applications (repository `source/`) with Modern App Store: its Info and Settings buttons at the top right sit under the plugin's "Modern view" switch. Wait for the release before fixing.
 - **Done when:** each is fixed or decided against.
 
+
+## Login page stays light after switching back to dark (#45)
+
+- **Status:** open, cause not confirmed, not reproduced.
+- **Reported:** medic4085, 2026-12-06, plugin 2026.11.30.1930, Unraid 7.4.1, top layout, Firefox 161.
+- **Cause:** unknown. Checked in the webgui source (tag 7.4.1): the login page and every other page take the theme from the same place (`$display['theme']` in dynamix.cfg, `ThemeHelper::getThemeHtmlClass()`), `.login.php` is unchanged since 7.3, and login.css is light only under `.Theme--white` / `.Theme--azure`. So a light login page means dynamix.cfg said `white` when it was drawn, or the browser showed a stored copy. The report's system details say "Dynamix theme: white", and issue #46 from the same minutes says the same next to a dark screenshot, so the saved theme may really be `white` while pages look dark.
+- **Plan:**
+  - [ ] Ask the reporter: how the theme was switched (sun / moon button or Display Settings), whether a forced reload (Ctrl+F5) or a private window shows the dark login page, what Settings > Display Settings > "Dynamix color theme" shows, and whether `?aurora=off` on the login page changes it.
+  - [ ] Reproduce on the test VM (7.4.0, needs starting): switch white and back with the button, compare `theme=` in dynamix.cfg, the API's `publicTheme`, the login page's `<html class>` and its response headers (a stored copy in Firefox).
+  - [ ] Check that `window.apolloClient` / `window.gql` still exist on 7.4.1; without them the switch does not tell the Unraid API, which can write its older theme back.
+- **Done when:** the cause is known and the login page follows the theme after a switch on 7.4.1.
+
+## Docker allocations: sort by column (#46)
+
+- **Status:** implemented on `feature/translations`, not committed, not published.
+- **Reported:** medic4085, 2026-12-06, plugin 2026.11.30.1930, Unraid 7.4.1.
+- **Done:** column headings are buttons (`renderAllocations()`, `compareAllocations()` in enhance.js); a click sorts ascending, the next descending; addresses as numbers, ports by the lowest published port, containers without an address or ports last both ways; the order holds while filtering and when Unraid refills the box; on phones the headings are a row of buttons. Check: `plugin/test/docker_allocations.mjs` (Black, White, 390 px, with Unraid 7.4.1's stylesheets), in CI.
+- **Open:**
+  - [ ] Not seen on a real server (the test VM is off and its trial has expired, so no Docker there).
+  - [ ] A long network name such as `container:fixture-app-1` wraps inside its pill in the Network column (was so before).
+
+## Translations (#44)
+
+- **Status:** groundwork, Simplified Chinese draft and reviewer spreadsheet ready on `feature/translations`; not committed, not published. Waiting for the user to publish and for gldl137's review.
+- **Done:** every text of the theme through `t()` / `aurora_t()` / page marks / stylesheet labels (465 texts, `plugin/lang/template.json`); language from Unraid's setting; `plugin/src/lang/zh_CN.json` (draft, all texts, Unraid's pack wording for shared terms); `plugin/lang.py --export / --import` for a spreadsheet (`plugin/lang/review/zh_CN.csv`, not in git); build.py creates the `lang` folder on the server (it did not, the install would have failed); the tab is read from the menu entry's address, so the theme works in a translated Unraid; the Dashboard summary reads uptime and array usage without English words; `LOCALE=zh_CN LANGPACK=… plugin/test/translations.sh` shows a real language on the fake server.
+- **Open:**
+  - [ ] Send gldl137 the spreadsheet (attach `plugin/lang/review/zh_CN.csv` to the issue), take the corrections in with `--import`.
+  - [ ] Decide before a stable release whether the unreviewed draft ships (it ships with any build while the file is in `plugin/src/lang/`).
+  - [ ] Places that still match Unraid's English text and so behave differently in a translated Unraid (enhance.js): the memory size on the Dashboard summary (`/Memory:/`), array state pill colour (`/started/`, `/stopp|offline|invalid|error/`), Docker "update ready", Tools page callouts (`WARNING`, `NOTE`), port dialog "edit" title, Main "current operation", operation state colour, Users page (`/^users$/`, `/management/` for administrators), login page "logged out". Each needs a class or id from Unraid's markup instead of the text.
+  - [ ] Counts have one form per language file entry pair (`{0} container` / `{0} containers`); languages with more plural forms would need more.
+  - [ ] Chinese on the real Docker and VMs tabs (rows, groups, dialogs) was not seen: the fake server has no containers, the test VM no Docker.
+- **Done when:** a reviewed zh_CN is released and the English-text matches above are gone.
