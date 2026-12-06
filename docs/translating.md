@@ -41,16 +41,25 @@ translated file already works.
 
 ## Reviewing in a spreadsheet
 
-Who would rather not edit a JSON file can review a language as a table:
+Who would rather not edit a JSON file can review a language as a table. The table of a language
+that waits for review is in this repository: `plugin/lang/review/<name>.xlsx`, for example
+[zh_CN.xlsx](../plugin/lang/review/zh_CN.xlsx). It opens in Excel, WPS, LibreOffice and Google
+Sheets and has four columns: the English text, the current translation, an empty **Correction**
+column and where the text shows.
 
-1. `python3 plugin/lang.py --export zh_CN` writes `plugin/lang/review/zh_CN.csv` (not in git):
-   the English text, the current translation, an empty **Correction** column and where the text
-   shows. The file opens in Excel, WPS, LibreOffice or Google Sheets.
-2. The reviewer fills **Correction** only where the translation should change, and sends the
-   file back (saved as CSV again).
-3. `python3 plugin/lang.py --import zh_CN <file.csv>` takes it into `plugin/src/lang/zh_CN.json`:
-   a filled Correction replaces the translation next to it. Rows with a missing placeholder or
-   an English text the theme does not have are listed and left out.
+1. Download the file and fill **Correction** only where the translation should change. Keep
+   placeholders such as `{0}`.
+2. Send the file back: attach it to the language's issue on GitHub, or open a pull request.
+
+For maintainers:
+
+- `python3 plugin/lang.py --export zh_CN` writes the table from `plugin/src/lang/zh_CN.json`
+  (a workbook; give a file name ending in `.csv` for CSV).
+- `python3 plugin/lang.py --import zh_CN <file>` takes a reviewed table (`.xlsx` or `.csv`) into
+  `plugin/src/lang/zh_CN.json`: a filled Correction replaces the translation next to it. Rows
+  with a missing placeholder or an English text the theme does not have are listed and left out.
+- Write the table again after an import or after texts changed, and remove it once the review
+  is done.
 
 ## Languages
 

@@ -19,18 +19,24 @@ This script collects the texts from the sources:
 
 For a reviewer who works in a spreadsheet instead of a JSON file:
 
-  python3 plugin/lang.py --export zh_CN [file.csv]   writes the language as a table: English,
+  python3 plugin/lang.py --export zh_CN [file]   writes the language as a table: English,
                                    Translation, an empty Correction column and where the text
-                                   shows (default file: plugin/lang/review/zh_CN.csv, not in git)
-  python3 plugin/lang.py --import zh_CN file.csv     takes the table back into
+                                   shows. An Excel workbook by default
+                                   (plugin/lang/review/zh_CN.xlsx); a .csv name gives CSV
+  python3 plugin/lang.py --import zh_CN file     takes the table (.xlsx or .csv) back into
                                    plugin/src/lang/zh_CN.json; a filled Correction replaces
                                    the Translation next to it
+
+The workbook is written and read with Python's own modules, so nothing has to be installed.
 """
 import csv
 import json
 import re
 import sys
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
+from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
@@ -133,19 +139,144 @@ def area(files):
     return "; ".join(found)
 
 
+def write_workbook(target, rows):
+    """
+    Writes rows of text as an Excel workbook (.xlsx) with one sheet: the first row bold and kept
+    in view, the Correction column tinted, long texts wrapped. Every cell is stored as text, so
+    a spreadsheet does not take "+ Group" for a formula.
+    """
+    widths = [60, 60, 60, 34]
+    lines = []
+    for number, row in enumerate(rows, start=1):
+        cells = []
+        for index, value in enumerate(row):
+            style = 1 if number == 1 else 3 if index == 2 else 2
+            text = escape(value)
+            cells.append(f'<c r="{chr(65 + index)}{number}" s="{style}" t="inlineStr"><is><t xml:space="preserve">{text}</t></is></c>')
+        lines.append(f'<row r="{number}">{"".join(cells)}</row>')
+    main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    relations = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    package = "http://schemas.openxmlformats.org/package/2006"
+    head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+    columns = "".join(f'<col min="{index}" max="{index}" width="{width}" customWidth="1"/>' for index, width in enumerate(widths, start=1))
+    parts = {
+        "[Content_Types].xml": f'<Types xmlns="{package}/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+        "</Types>",
+        "_rels/.rels": f'<Relationships xmlns="{package}/relationships">'
+        f'<Relationship Id="rId1" Type="{relations}/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        "xl/workbook.xml": f'<workbook xmlns="{main}" xmlns:r="{relations}">'
+        '<sheets><sheet name="Translation" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": f'<Relationships xmlns="{package}/relationships">'
+        f'<Relationship Id="rId1" Type="{relations}/worksheet" Target="worksheets/sheet1.xml"/>'
+        f'<Relationship Id="rId2" Type="{relations}/styles" Target="styles.xml"/></Relationships>',
+        # Styles: 0 plain, 1 heading (bold on grey), 2 wrapped text, 3 wrapped text on yellow.
+        "xl/styles.xml": f'<styleSheet xmlns="{main}">'
+        '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
+        '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFE5E7EB"/></patternFill></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF7D6"/></patternFill></fill></fills>'
+        '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+        '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+        '<xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1"/>'
+        '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+        '<xf numFmtId="49" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+        "</cellXfs></styleSheet>",
+        "xl/worksheets/sheet1.xml": f'<worksheet xmlns="{main}"><sheetViews><sheetView workbookViewId="0">'
+        '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+        f'<cols>{columns}</cols><sheetData>{"".join(lines)}</sheetData></worksheet>',
+    }
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, content in parts.items():
+            archive.writestr(name, head + content)
+
+
+def read_workbook(source):
+    """
+    The rows of a workbook's first sheet as lists of text, whichever program saved it: texts
+    kept in the sheet itself or in the shared list, plain or with formatting inside a cell.
+    """
+    space = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+
+    def text_of(node):
+        """
+        The text of a cell's content: its own text or its formatted runs put together, without
+        the reading aids some programs add beside them (rPh).
+        """
+        parts = []
+        for child in node if node is not None else []:
+            if child.tag == f"{space}t":
+                parts.append(child.text or "")
+            elif child.tag == f"{space}r":
+                parts.extend(run.text or "" for run in child.findall(f"{space}t"))
+        return "".join(parts)
+
+    with zipfile.ZipFile(source) as archive:
+        names = archive.namelist()
+        shared = []
+        if "xl/sharedStrings.xml" in names:
+            shared = [text_of(item) for item in ElementTree.fromstring(archive.read("xl/sharedStrings.xml")).iter(f"{space}si")]
+        sheets = sorted(name for name in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", name))
+        if not sheets:
+            return []
+        rows = []
+        for row in ElementTree.fromstring(archive.read(sheets[0])).iter(f"{space}row"):
+            cells = []
+            for cell in row.iter(f"{space}c"):
+                letters = re.match(r"[A-Z]+", cell.get("r", "")) if cell.get("r") else None
+                index = len(cells)
+                if letters:
+                    index = 0
+                    for letter in letters.group(0):
+                        index = index * 26 + ord(letter) - 64
+                    index -= 1
+                value = cell.find(f"{space}v")
+                if cell.get("t") == "s" and value is not None and (value.text or "").isdigit():
+                    content = shared[int(value.text)] if int(value.text) < len(shared) else ""
+                elif cell.get("t") == "inlineStr":
+                    content = text_of(cell.find(f"{space}is"))
+                else:
+                    content = value.text or "" if value is not None else ""
+                while len(cells) < index:
+                    cells.append("")
+                cells.append(content)
+            rows.append(cells)
+        return rows
+
+
 def export_review(locale, target, texts):
-    """Writes a language as a table for a spreadsheet: one row per text, grouped by where it shows."""
+    """
+    Writes a language as a table for a spreadsheet: one row per text, grouped by where it shows.
+    A workbook (.xlsx) unless the file name ends in .csv.
+    """
     source = LANG_DIR / f"{locale}.json"
     known = json.loads(source.read_text(encoding="utf-8")) if source.is_file() else {}
-    rows = sorted(((area(files), text) for text, files in texts.items()), key=lambda row: (row[0].lower(), row[1].lower()))
+    order = sorted(((area(files), text) for text, files in texts.items()), key=lambda row: (row[0].lower(), row[1].lower()))
+    rows = [COLUMNS] + [[text, known.get(text, ""), "", shown] for shown, text in order]
     target.parent.mkdir(parents=True, exist_ok=True)
-    # With a byte order mark, so Excel and WPS read the file as UTF-8.
-    with target.open("w", encoding="utf-8-sig", newline="") as file:
-        table = csv.writer(file)
-        table.writerow(COLUMNS)
-        for shown, text in rows:
-            table.writerow([text, known.get(text, ""), "", shown])
-    print(f"wrote {target}: {len(rows)} texts, {sum(1 for _, text in rows if known.get(text))} with a translation")
+    if target.suffix.lower() == ".csv":
+        # With a byte order mark, so Excel and WPS read the file as UTF-8.
+        with target.open("w", encoding="utf-8-sig", newline="") as file:
+            csv.writer(file).writerows(rows)
+    else:
+        write_workbook(target, rows)
+    print(f"wrote {target}: {len(order)} texts, {sum(1 for _, text in order if known.get(text))} with a translation")
+
+
+def read_review(source):
+    """The rows of a reviewed table: a workbook, or CSV with commas, semicolons or tabs."""
+    if zipfile.is_zipfile(source):
+        return read_workbook(source)
+    content = source.read_text(encoding="utf-8-sig")
+    # A spreadsheet may save with semicolons or tabs instead of commas.
+    first = content.split("\n", 1)[0]
+    delimiter = max(",;\t", key=first.count)
+    return list(csv.reader(content.splitlines(keepends=True), delimiter=delimiter))
 
 
 def import_review(locale, source, texts):
@@ -154,11 +285,11 @@ def import_review(locale, source, texts):
     Translation next to it; a row whose English text the theme no longer has, or whose
     placeholders differ, is reported and left out.
     """
-    content = source.read_text(encoding="utf-8-sig")
-    # A spreadsheet may save with semicolons or tabs instead of commas.
-    first = content.split("\n", 1)[0]
-    delimiter = max(",;\t", key=first.count)
-    rows = list(csv.reader(content.splitlines(keepends=True), delimiter=delimiter))
+    try:
+        rows = read_review(source)
+    except (UnicodeDecodeError, zipfile.BadZipFile, ElementTree.ParseError) as error:
+        print(f"FAIL {source}: not a workbook (.xlsx) and not CSV saved as UTF-8 ({error})")
+        return 1
     head = [cell.strip().lower() for cell in rows[0]] if rows else []
     if "english" not in head or "translation" not in head:
         print(f"FAIL {source}: the first row must name the columns {', '.join(COLUMNS)}")
@@ -205,9 +336,9 @@ def main():
             continue
         rest = arguments[arguments.index(option) + 1:]
         if not rest or not re.fullmatch(r"[a-z]{2,3}_[A-Z]{2}", rest[0]) or (option == "--import" and len(rest) < 2):
-            sys.exit(f"usage: lang.py {option} <locale such as zh_CN> {'<file.csv>' if option == '--import' else '[file.csv]'}")
+            sys.exit(f"usage: lang.py {option} <locale such as zh_CN> {'<file.xlsx or .csv>' if option == '--import' else '[file.xlsx or .csv]'}")
         if option == "--export":
-            export_review(rest[0], Path(rest[1]) if len(rest) > 1 else REVIEW_DIR / f"{rest[0]}.csv", texts)
+            export_review(rest[0], Path(rest[1]) if len(rest) > 1 else REVIEW_DIR / f"{rest[0]}.xlsx", texts)
             sys.exit(0)
         sys.exit(import_review(rest[0], Path(rest[1]), texts))
     template = json.dumps({text: "" for text in sorted(texts, key=str.lower)}, ensure_ascii=False, indent=2) + "\n"
