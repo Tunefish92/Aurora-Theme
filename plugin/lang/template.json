@@ -308,6 +308,7 @@
   "Show the compact container list": "",
   "Sidebar on the left": "",
   "Snapshots": "",
+  "Sort by this column": "",
   "SPOTLIGHT": "",
   "Spun down": "",
   "Stable release available": "",
@@ -460,5 +461,7 @@
   "{0} support is in beta and still has compatibility issues. Click for details.": "",
   "{0} VM": "",
   "{0} VMs": "",
+  "{0}, sorted ascending": "",
+  "{0}, sorted descending": "",
   "{0}, update available": ""
 }

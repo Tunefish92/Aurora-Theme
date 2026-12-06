@@ -4163,6 +4163,14 @@
     // 25500-25599 as one chip). Ports that clash with this form's ports are marked red.
     const allocationBox = document.getElementById('dockerAllocations');
     let allocationFilter = '';
+    // The column the list is sorted by ('' keeps Unraid's order) and the direction (#46).
+    let allocationSort = { column: '', descending: false };
+    const allocationColumns = [
+      { key: 'name', label: t('Container') },
+      { key: 'network', label: t('Network') },
+      { key: 'ip', label: t('Address') },
+      { key: 'ports', label: t('Ports') },
+    ];
     const portRanges = function (ports) {
       const sorted = [...new Set(ports)].sort(function (a, b) { return a - b; });
       const ranges = [];
@@ -4179,7 +4187,57 @@
     };
 
     /**
+     * What a container is sorted by in a column: its name, its network, its address (an IPv4
+     * address as a number, so 10.0.0.9 comes before 10.0.0.10; anything else as text) or its
+     * lowest published port. Null when it has nothing there (no address, no ports).
+     */
+    function allocationSortValue(entry, column) {
+      if (column === 'network') {
+        return entry.network || null;
+      }
+      if (column === 'ip') {
+        const parts = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(entry.ip);
+        if (parts) {
+          return parts.slice(1).reduce(function (sum, part) { return sum * 256 + Number(part); }, 0);
+        }
+        return entry.ip || null;
+      }
+      if (column === 'ports') {
+        return entry.ports.length ? Math.min.apply(null, entry.ports) : null;
+      }
+      return entry.name;
+    }
+
+    /**
+     * Orders two containers by the chosen column and direction. Numbers come before text,
+     * containers with nothing in the column come last in both directions, and equal ones stay
+     * in name order.
+     */
+    function compareAllocations(first, second) {
+      const options = { numeric: true, sensitivity: 'base' };
+      const a = allocationSortValue(first, allocationSort.column);
+      const b = allocationSortValue(second, allocationSort.column);
+      let order = 0;
+      if (a === null || b === null) {
+        if (a !== b) {
+          return a === null ? 1 : -1;
+        }
+      } else if (typeof a === 'number' && typeof b === 'number') {
+        order = a - b;
+      } else if (typeof a !== typeof b) {
+        order = typeof a === 'number' ? -1 : 1;
+      } else {
+        order = a.localeCompare(b, undefined, options);
+      }
+      if (allocationSort.descending) {
+        order = -order;
+      }
+      return order || first.name.localeCompare(second.name, undefined, options);
+    }
+
+    /**
      * Shows the Docker settings' port allocations as a searchable list, under the original table.
+     * A click on a column heading sorts by it, the next click reverses the order (#46).
      */
     function renderAllocations() {
       if (!allocationBox || !allocations.length) return;
@@ -4198,11 +4256,31 @@
         });
         head.append(search, element('span', 'tp-alloc-count'));
         const columns = element('div', 'tp-alloc-row tp-alloc-columns');
-        [t('Container'), t('Network'), t('Address'), t('Ports')].forEach(function (label) { columns.append(element('span', '', label)); });
+        allocationColumns.forEach(function (column) {
+          const button = element('button', 'tp-alloc-sort', column.label);
+          button.type = 'button';
+          button.dataset.column = column.key;
+          button.title = t('Sort by this column');
+          button.addEventListener('click', function () {
+            allocationSort = { column: column.key, descending: allocationSort.column === column.key && !allocationSort.descending };
+            renderAllocations();
+          });
+          columns.append(button);
+        });
         view.append(head, columns, element('div', 'tp-alloc-list'));
         allocationBox.prepend(view);
       }
       allocationBox.querySelectorAll(':scope > dl').forEach(function (list) { list.hidden = true; });
+      view.querySelectorAll('.tp-alloc-sort').forEach(function (button) {
+        const active = button.dataset.column === allocationSort.column;
+        button.classList.toggle('tp-sort-up', active && !allocationSort.descending);
+        button.classList.toggle('tp-sort-down', active && allocationSort.descending);
+        if (!active) {
+          button.removeAttribute('aria-label');
+        } else {
+          button.setAttribute('aria-label', allocationSort.descending ? t('{0}, sorted descending', button.textContent) : t('{0}, sorted ascending', button.textContent));
+        }
+      });
 
       const current = nameField.value.trim().toLowerCase();
       const clashCheck = sharesHostAddress();
@@ -4211,7 +4289,7 @@
       const list = view.querySelector('.tp-alloc-list');
       list.replaceChildren();
       let shown = 0;
-      allocations.forEach(function (entry) {
+      (allocationSort.column ? allocations.slice().sort(compareAllocations) : allocations).forEach(function (entry) {
         const ranges = portRanges(entry.ports);
         const portText = ranges.map(function (range) { return range[0] === range[1] ? String(range[0]) : range[0] + '-' + range[1]; }).join(' ');
         const haystack = (entry.name + ' ' + entry.network + ' ' + entry.ip + ' ' + portText).toLowerCase();

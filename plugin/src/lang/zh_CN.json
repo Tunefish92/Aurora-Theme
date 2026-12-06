@@ -308,6 +308,7 @@
   "Show the compact container list": "显示紧凑的容器列表",
   "Sidebar on the left": "左侧边栏",
   "Snapshots": "快照",
+  "Sort by this column": "按此列排序",
   "SPOTLIGHT": "聚焦",
   "Spun down": "已休眠",
   "Stable release available": "有稳定版可用",
@@ -460,5 +461,7 @@
   "{0} support is in beta and still has compatibility issues. Click for details.": "对 {0} 的支持处于测试阶段，仍存在兼容性问题。点击查看详情。",
   "{0} VM": "{0} 个虚拟机",
   "{0} VMs": "{0} 个虚拟机",
+  "{0}, sorted ascending": "{0}，升序排列",
+  "{0}, sorted descending": "{0}，降序排列",
   "{0}, update available": "{0}，有可用更新"
 }
