@@ -4,6 +4,15 @@
 // several were skipped; closing the dialog tells it so, and it is not shown again. Loaded by AuroraTheme.page only while that record exists.
 (function () {
   'use strict';
+
+  /**
+   * A text of the theme in Unraid's language (scripts/lang.js); without that script the
+   * English text with its values put in.
+   */
+  const t = window.auroraT || function (text) {
+    const values = Array.prototype.slice.call(arguments, 1);
+    return text.replace(/\{(\d+)\}/g, function (mark, index) { return index < values.length ? String(values[index]) : mark; });
+  };
   const endpoint = '/plugins/Aurora-Theme/include/updated.php';
 
   /**
@@ -103,8 +112,8 @@
     badge.append(element('i', 'fa fa-' + (back ? 'undo' : 'magic')));
     const heading = element('div', 'tp-upd-heading');
     heading.append(
-      element('span', 'tp-upd-eyebrow', back ? 'Aurora Theme changed' : 'Aurora Theme updated'),
-      element('h2', 'tp-upd-title', 'Version ' + info.to)
+      element('span', 'tp-upd-eyebrow', back ? t('Aurora Theme changed') : t('Aurora Theme updated')),
+      element('h2', 'tp-upd-title', t('Version {0}', info.to))
     );
     heading.lastChild.id = 'tp-upd-title';
     head.append(badge, heading);
@@ -115,18 +124,18 @@
       chip.append(element('i', 'fa fa-' + icon), text);
       facts.append(chip);
     };
-    fact('code-fork', (back ? 'back from ' : 'from ') + info.from);
+    fact('code-fork', back ? t('back from {0}', info.from) : t('from {0}', info.from));
     if (info.time) fact('clock-o', when(info.time));
-    fact(info.automatic ? 'refresh' : 'hand-pointer-o', info.automatic ? 'automatic update' : 'installed by hand');
+    fact(info.automatic ? 'refresh' : 'hand-pointer-o', info.automatic ? t('automatic update') : t('installed by hand'));
 
     // One release: its notes. Several (versions were skipped): each with its version and date,
     // newest first.
     const releases = Array.isArray(info.releases) ? info.releases : null;
     const body = element('div', 'tp-upd-body');
-    body.append(element('div', 'tp-upd-section', releases && releases.length > 1 ? "What's new in " + releases.length + ' versions' : "What's new"));
-    if (!releases) body.append(element('p', 'tp-upd-empty', 'The release notes could not be loaded from GitHub just now.'));
-    else if (!releases.length) body.append(element('p', 'tp-upd-empty', 'There are no release notes for this version on GitHub.'));
-    else if (releases.length === 1) body.append(releases[0].notes ? notes(releases[0].notes) : element('p', 'tp-upd-empty', 'This release has no notes.'));
+    body.append(element('div', 'tp-upd-section', releases && releases.length > 1 ? t('What\'s new in {0} versions', releases.length) : t('What\'s new')));
+    if (!releases) body.append(element('p', 'tp-upd-empty', t('The release notes could not be loaded from GitHub just now.')));
+    else if (!releases.length) body.append(element('p', 'tp-upd-empty', t('There are no release notes for this version on GitHub.')));
+    else if (releases.length === 1) body.append(releases[0].notes ? notes(releases[0].notes) : element('p', 'tp-upd-empty', t('This release has no notes.')));
     else releases.forEach(function (release) {
       const block = element('section', 'tp-upd-release');
       const title = element('div', 'tp-upd-release-head');
@@ -137,19 +146,19 @@
       title.append(name);
       const date = release.date ? new Date(release.date) : null;
       if (date && !isNaN(date)) title.append(element('span', 'tp-upd-release-date', date.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })));
-      if (release.version === info.to) title.append(element('span', 'tp-upd-release-tag', 'installed now'));
-      block.append(title, release.notes ? notes(release.notes) : element('p', 'tp-upd-empty', 'This release has no notes.'));
+      if (release.version === info.to) title.append(element('span', 'tp-upd-release-tag', t('installed now')));
+      block.append(title, release.notes ? notes(release.notes) : element('p', 'tp-upd-empty', t('This release has no notes.')));
       body.append(block);
     });
 
     const actions = element('div', 'tp-upd-actions');
-    const link = element('a', 'tp-upd-button', 'Release notes on GitHub');
+    const link = element('a', 'tp-upd-button', t('Release notes on GitHub'));
     link.href = info.page || 'https://github.com/@@GITHUB_REPO@@/releases';
     link.target = '_blank';
     link.rel = 'noopener';
     const settings = element('a', 'tp-upd-button', 'Settings');
     settings.href = '/Settings/AuroraThemeSettings';
-    const ok = element('button', 'tp-upd-button tp-upd-primary', 'Got it');
+    const ok = element('button', 'tp-upd-button tp-upd-primary', t('Got it'));
     ok.type = 'button';
     actions.append(link, settings, ok);
 

@@ -6,6 +6,10 @@ Title="Aurora Theme"
 // Unraid evaluates every "Buttons" page inside <head> on each page, after its own stylesheets,
 // so this is where the theme's files are attached. Link="nav-user" keeps it from adding a button.
 $aurora = parse_plugin_cfg('Aurora-Theme');
+// The theme's own texts in Unraid's language (#44): its translations join Unraid's, for the
+// plugin's pages, and further down they are handed to the scripts and the stylesheets.
+require_once '/usr/local/emhttp/plugins/Aurora-Theme/include/Lang.php';
+aurora_lang_unraid();
 $auroraCustomDir = '/boot/config/plugins/Aurora-Theme';
 $auroraClasses = [];
 if (($aurora['layout'] ?? 'top') == 'sidebar') $auroraClasses[] = 'tp-sidebar';
@@ -31,6 +35,10 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <script>document.cookie = 'aurora_off=; path=/; max-age=0; SameSite=Lax';</script>
 <?php endif; ?>
 <?php if (!$auroraOff): ?>
+<?= aurora_lang_scripts() ?>
+<?php if (aurora_lang_css() !== ''): ?>
+<style id="aurora-lang"><?= aurora_lang_css() ?></style>
+<?php endif; ?>
 <?php if (($aurora['theme'] ?? 'yes') == 'yes'): ?>
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Aurora-Theme/styles/theme.css') ?>">
 <?php
@@ -93,8 +101,8 @@ document.addEventListener('DOMContentLoaded', function () {
   link.href = 'https://github.com/Tunefish92';
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  link.title = 'Aurora Theme on GitHub';
-  link.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>Aurora Theme by <strong>Tunefish</strong>';
+  link.title = <?= aurora_tj('Aurora Theme on GitHub') ?>;
+  link.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>' + <?= json_encode(str_replace('{0}', '<strong>Tunefish</strong>', aurora_te('Aurora Theme by {0}')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
   footer.append(link);
 });
 </script>
@@ -126,7 +134,7 @@ document.addEventListener('DOMContentLoaded', function () {
     button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>';
     var label = function () {
       var collapsed = root.classList.contains('tp-sidebar-collapsed');
-      button.title = collapsed ? 'Show sidebar' : 'Hide sidebar';
+      button.title = collapsed ? <?= aurora_tj('Show sidebar') ?> : <?= aurora_tj('Hide sidebar') ?>;
       button.setAttribute('aria-label', button.title);
       button.setAttribute('aria-expanded', String(!collapsed));
     };
@@ -289,7 +297,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/AuroraThemeSettings';
-  badge.title = 'Aurora Theme dev build @@VERSION@@: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = <?= aurora_tj('Aurora Theme dev build {0}: a test version, installed because the update channel is set to dev builds. Click to change it.', '@@VERSION@@') ?>;
   badge.innerHTML = '<i aria-hidden="true"></i><span>Aurora</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in

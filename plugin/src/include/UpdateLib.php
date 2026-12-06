@@ -6,6 +6,8 @@
 // versions as text, so a dev build counts as newer than the stable release of the same minute
 // and older than any later one.
 
+require_once __DIR__ . '/Lang.php';
+
 const AURORA_PLUGIN = 'Aurora-Theme';
 const AURORA_REPO = '@@GITHUB_REPO@@';
 const AURORA_RELEASE_API = 'https://api.github.com/repos/' . AURORA_REPO . '/releases/latest';
@@ -50,12 +52,12 @@ function aurora_update_schedule(): array
     $when = aurora_setting('autoupdate_when');
     if (!preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', aurora_setting('autoupdate_time'), $time)) $time = ['', '03', '00'];
     $day = preg_match('/^[0-6]$/', aurora_setting('autoupdate_day')) ? (int) aurora_setting('autoupdate_day') : 0;
-    $days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    $days = [aurora_t('Sunday'), aurora_t('Monday'), aurora_t('Tuesday'), aurora_t('Wednesday'), aurora_t('Thursday'), aurora_t('Friday'), aurora_t('Saturday')];
     $minute = (int) $time[2];
     $hour = (int) $time[1];
-    if ($when === 'daily') return ['cron' => "$minute $hour * * *", 'text' => "every day at {$time[1]}:{$time[2]}"];
-    if ($when === 'weekly') return ['cron' => "$minute $hour * * $day", 'text' => "every {$days[$day]} at {$time[1]}:{$time[2]}"];
-    return ['cron' => '23 * * * *', 'text' => 'every hour'];
+    if ($when === 'daily') return ['cron' => "$minute $hour * * *", 'text' => aurora_t('every day at {0}', "{$time[1]}:{$time[2]}")];
+    if ($when === 'weekly') return ['cron' => "$minute $hour * * $day", 'text' => aurora_t('every {0} at {1}', $days[$day], "{$time[1]}:{$time[2]}")];
+    return ['cron' => '23 * * * *', 'text' => aurora_t('every hour')];
 }
 
 /** Version in a .plg file, or '' when the file is not this plugin. */
@@ -157,6 +159,6 @@ function aurora_latest_release(string $channel = ''): array
         return ['version' => $version, 'page' => AURORA_RELEASES_PAGE, 'plg' => AURORA_RELEASE_PLG];
     }
     return ['error' => $status === 0
-        ? 'The newest release on GitHub has no valid ' . AURORA_PLUGIN . '.plg.'
-        : 'GitHub could not be reached: ' . trim(implode(' ', $download))];
+        ? aurora_t('The newest release on GitHub has no valid {0}.', AURORA_PLUGIN . '.plg')
+        : aurora_t('GitHub could not be reached: {0}', trim(implode(' ', $download)))];
 }

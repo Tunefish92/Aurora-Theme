@@ -456,7 +456,7 @@ tr.tp-busy .tp-pill:before {
     color: var(--tp-muted, var(--alt-text-color));
     font: 500 1.3rem var(--tp-font-heading, inherit);
     text-align: center;
-    content: "Loading apps…";
+    content: var(--tp-t-loading-apps, "Loading apps…");
     pointer-events: none;
 }
 
@@ -2455,7 +2455,7 @@ tbody.tp-gpu [data-tp-idle]::after {
     color: var(--tp-muted, var(--alt-text-color));
     font-size: 1.3rem;
     font-weight: 500;
-    content: "idle";
+    content: var(--tp-t-idle, "idle");
 }
 
 /* Active apps: only while one is using the GPU (the plugin adds its icon then). */
@@ -2488,7 +2488,7 @@ table.dashboard tbody.tp-gpu > tr[class*="gpu-active-apps"] > td::before {
     font: 600 1rem var(--tp-font-heading, inherit);
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    content: "Apps using the GPU";
+    content: var(--tp-t-gpu-apps, "Apps using the GPU");
 }
 
 table.dashboard tbody.tp-gpu > tr[class*="gpu-active-apps"] > td > span.gpu-img-span {

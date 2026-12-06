@@ -35,10 +35,14 @@ echo json_encode([
     'page' => $latest['page'],
     'plg' => $latest['plg'],
     'message' => $switch
-        ? "You are on the dev build $installed. The stable channel's newest release is {$latest['version']}."
+        ? aurora_t('You are on the dev build {0}. The stable channel\'s newest release is {1}.', $installed, $latest['version'])
         : ($newer
-        ? (aurora_is_dev($latest['version']) ? "Dev build {$latest['version']}" : "Version {$latest['version']}") . " is available on GitHub (installed: $installed)."
+        ? (aurora_is_dev($latest['version'])
+            ? aurora_t('Dev build {0} is available on GitHub (installed: {1}).', $latest['version'], $installed)
+            : aurora_t('Version {0} is available on GitHub (installed: {1}).', $latest['version'], $installed))
         : (strcmp($installed, $latest['version']) > 0
-            ? "Installed version $installed is newer than the newest release ({$latest['version']})."
-            : "Installed version $installed is the newest " . (aurora_channel() === 'dev' ? 'build' : 'release') . '.')),
+            ? aurora_t('Installed version {0} is newer than the newest release ({1}).', $installed, $latest['version'])
+            : (aurora_channel() === 'dev'
+                ? aurora_t('Installed version {0} is the newest build.', $installed)
+                : aurora_t('Installed version {0} is the newest release.', $installed)))),
 ]);

@@ -1605,6 +1605,9 @@
     }
 
     table.dashboard .tile-header-main {
+        /* Chinese, Japanese and Korean headings stay in one piece ("接口" broke into two lines
+           beside the Interface tile's select lists); other languages break at spaces as before. */
+        word-break: keep-all;
         margin: 0 0 0.4rem;
         color: var(--tp-text);
         font: 600 1.6rem/1.2 var(--tp-font-heading);
@@ -2150,7 +2153,7 @@
         font: 600 0.95rem/1.8rem var(--tp-font-heading);
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        content: "Array";
+        content: var(--tp-t-array, "Array");
         pointer-events: none;
     }
 
@@ -2632,7 +2635,7 @@
     }
 
     #tblDiskLocation .dl-group-wrap > div:first-child:before {
-        content: "Group ";
+        content: var(--tp-t-group, "Group") " ";
     }
 
     #tblDiskLocation .grid-container {
@@ -5222,7 +5225,7 @@
         font-size: 1.05rem;
         font-weight: 600;
         letter-spacing: 0.06em;
-        content: "SPOTLIGHT";
+        content: var(--tp-t-spotlight, "SPOTLIGHT");
     }
 
     /* Community Applications: the "Installed", "Official", "Limetech", "Beta" corner ribbons as

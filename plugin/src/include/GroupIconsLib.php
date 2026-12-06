@@ -14,6 +14,8 @@
  * group uses them.
  */
 
+require_once __DIR__ . '/Lang.php';
+
 const AURORA_GROUP_ICON_DIR = '/boot/config/plugins/Aurora-Theme/group-icons';
 const AURORA_GROUP_ICON_MAX_BYTES = 1048576;
 const AURORA_GROUP_ICON_MAX_SIDE = 2048;
@@ -56,17 +58,17 @@ function aurora_group_icon_file(string $icon): string
 function aurora_group_icon_check(string $bytes): array
 {
     if ($bytes === '') {
-        return ['', 'The file is empty.'];
+        return ['', aurora_t('The file is empty.')];
     }
     if (strlen($bytes) > AURORA_GROUP_ICON_MAX_BYTES) {
-        return ['', 'The image is larger than 1 MB.'];
+        return ['', aurora_t('The image is larger than 1 MB.')];
     }
     $info = @getimagesizefromstring($bytes);
     if (!is_array($info) || !isset(AURORA_GROUP_ICON_TYPES[$info[2]])) {
-        return ['', 'This is not a PNG, JPEG, GIF or WebP image.'];
+        return ['', aurora_t('This is not a PNG, JPEG, GIF or WebP image.')];
     }
     if ($info[0] < 1 || $info[1] < 1 || $info[0] > AURORA_GROUP_ICON_MAX_SIDE || $info[1] > AURORA_GROUP_ICON_MAX_SIDE) {
-        return ['', 'The image must be at most 2048 × 2048 pixels.'];
+        return ['', aurora_t('The image must be at most 2048 × 2048 pixels.')];
     }
     return [AURORA_GROUP_ICON_TYPES[$info[2]], ''];
 }
@@ -84,11 +86,11 @@ function aurora_group_icon_store(string $bytes, string $dir = AURORA_GROUP_ICON_
         return ['', $error];
     }
     if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
-        return ['', 'Could not create ' . $dir . '.'];
+        return ['', aurora_t('Could not create {0}.', $dir)];
     }
     $name = sha1($bytes) . '.' . $extension;
     if (!is_file("$dir/$name") && @file_put_contents("$dir/$name", $bytes, LOCK_EX) === false) {
-        return ['', 'Could not save the image on the flash drive.'];
+        return ['', aurora_t('Could not save the image on the flash drive.')];
     }
     return ['upload:' . $name, ''];
 }
@@ -103,10 +105,10 @@ function aurora_group_icon_download(string $url): array
 {
     $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
     if (!in_array($scheme, ['http', 'https'], true) || !parse_url($url, PHP_URL_HOST) || strlen($url) > 2000) {
-        return ['', 'Enter a web address that starts with http:// or https://.'];
+        return ['', aurora_t('Enter a web address that starts with http:// or https://.')];
     }
     if (!function_exists('curl_init')) {
-        return ['', 'Downloading is not available on this server.'];
+        return ['', aurora_t('Downloading is not available on this server.')];
     }
     $bytes = '';
     $tooLarge = false;
@@ -133,10 +135,10 @@ function aurora_group_icon_download(string $url): array
     $message = curl_error($curl);
     curl_close($curl);
     if ($tooLarge) {
-        return ['', 'The image is larger than 1 MB.'];
+        return ['', aurora_t('The image is larger than 1 MB.')];
     }
     if ($ok === false) {
-        return ['', 'The image could not be downloaded' . ($message !== '' ? ' (' . $message . ').' : '.')];
+        return ['', $message !== '' ? aurora_t('The image could not be downloaded ({0}).', $message) : aurora_t('The image could not be downloaded.')];
     }
     return [$bytes, ''];
 }
