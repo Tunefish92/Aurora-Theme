@@ -50,7 +50,7 @@ if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
 }
 
 if (aurora_setting('autoupdate') !== 'yes') {
-    finish('off', 'Automatic updates are turned off.');
+    finish('off', aurora_t('Automatic updates are turned off.'));
 }
 
 $installed = aurora_installed_version();
@@ -60,7 +60,7 @@ if (isset($latest['error'])) {
 }
 $available = $latest['version'];
 if (strcmp($available, $installed) <= 0) {
-    finish('current', "Up to date ($installed).", $installed);
+    finish('current', aurora_t('Up to date ({0}).', $installed), $installed);
 }
 
 // The exact release that was found, not the "latest" address (see aurora_latest_release()).
@@ -72,9 +72,9 @@ if (aurora_installed_version() === $available) {
         $record['automatic'] = true;
         @file_put_contents($marker, json_encode($record) . "\n");
     }
-    notify('Aurora Theme updated', "Updated automatically from $installed to $available. Open the webGUI to see what changed.", 'normal');
-    finish('updated', "Updated from $installed to $available.", $available);
+    notify(aurora_t('Aurora Theme updated'), aurora_t('Updated automatically from {0} to {1}. Open the webGUI to see what changed.', $installed, $available), 'normal');
+    finish('updated', aurora_t('Updated from {0} to {1}.', $installed, $available), $available);
 }
 exec('/usr/bin/logger -t aurora-theme ' . escapeshellarg('automatic update: plugin install said: ' . trim(implode(' ', array_slice($output, -6)))));
-notify('Aurora Theme update failed', "Version $available could not be installed automatically.", 'warning');
-finish('failed', "Installing $available failed: " . trim(implode(' ', array_slice($output, -3))), $installed);
+notify(aurora_t('Aurora Theme update failed'), aurora_t('Version {0} could not be installed automatically.', $available), 'warning');
+finish('failed', aurora_t('Installing {0} failed: {1}', $available, trim(implode(' ', array_slice($output, -3)))), $installed);

@@ -6,19 +6,28 @@
   // ".../plugins/<plugin>/scripts/enhance.js" -> ".../plugins/<plugin>", for the plugin's endpoints.
   const PLUGIN_BASE = ((document.currentScript && document.currentScript.src) || '').replace(/\/scripts\/[^/]*$/, '');
 
+  /**
+   * A text of the theme in Unraid's language: t('{0} of {1} running', 3, 5). scripts/lang.js
+   * does the work; without it the English text is used with its values put in.
+   */
+  const t = window.auroraT || function (text) {
+    const values = Array.prototype.slice.call(arguments, 1);
+    return text.replace(/\{(\d+)\}/g, function (mark, index) { return index < values.length ? String(values[index]) : mark; });
+  };
+
   // Eyebrow and subtitle for the stock tabs; other tabs get a heading without them.
   const TABS = {
-    Dashboard: ['Overview', 'Health, storage and services at a glance.'],
-    Main: ['Storage', 'Array devices, pools and boot media.'],
-    Shares: ['Storage', 'User shares and how they are exported and stored.'],
-    Users: ['Access', 'Accounts that can reach shares and the web interface.'],
-    Settings: ['Configuration', 'System, network service and preference settings.'],
-    Plugins: ['Extensions', 'Installed plugins and the updates available for them.'],
-    Docker: ['Applications', 'Manage containers, review resource use, and keep services healthy.'],
-    VMs: ['Virtualisation', 'Virtual machines and the resources assigned to them.'],
-    Apps: ['Community applications', 'Browse container templates and install them in one step.'],
-    Stats: ['Monitoring', 'Processor, memory, network and disk activity over time.'],
-    Tools: ['Maintenance', 'Diagnostics, system information and maintenance utilities.'],
+    Dashboard: [t('Overview'), t('Health, storage and services at a glance.')],
+    Main: [t('Storage'), t('Array devices, pools and boot media.')],
+    Shares: [t('Storage'), t('User shares and how they are exported and stored.')],
+    Users: [t('Access'), t('Accounts that can reach shares and the web interface.')],
+    Settings: [t('Configuration'), t('System, network service and preference settings.')],
+    Plugins: [t('Extensions'), t('Installed plugins and the updates available for them.')],
+    Docker: [t('Applications'), t('Manage containers, review resource use, and keep services healthy.')],
+    VMs: [t('Virtualisation'), t('Virtual machines and the resources assigned to them.')],
+    Apps: [t('Community applications'), t('Browse container templates and install them in one step.')],
+    Stats: [t('Monitoring'), t('Processor, memory, network and disk activity over time.')],
+    Tools: [t('Maintenance'), t('Diagnostics, system information and maintenance utilities.')],
   };
 
   /**
@@ -30,6 +39,14 @@
     if (className) node.className = className;
     if (text !== undefined) node.textContent = text;
     return node;
+  }
+
+  /**
+   * Makes a text safe to put into an HTML string (innerHTML): &, <, > and quotes become
+   * entities. For translated texts, which are plain text and may hold any character.
+   */
+  function escapeHtml(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   /**
@@ -94,7 +111,8 @@
     const shown = apps.slice(0, max).map(function (app) {
       const item = element('span', 'tp-app-icon tp-app-' + app.state + (app.update ? ' tp-app-update' : ''));
       item.dataset.name = app.name;
-      item.title = app.name + (app.state === 'running' ? '' : ' (' + app.state + ')') + (app.update ? ', update available' : '');
+      const stateTitle = app.state === 'running' ? app.name : app.state === 'paused' ? t('{0} (paused)', app.name) : app.state === 'stopped' ? t('{0} (stopped)', app.name) : app.name + ' (' + app.state + ')';
+      item.title = app.update ? t('{0}, update available', stateTitle) : stateTitle;
       if (app.target) {
         item.setAttribute('role', 'button');
         item.tabIndex = 0;
@@ -248,13 +266,13 @@
    */
   function readGroupIcon(file) {
     if (file.size > GROUP_ICON_MAX_BYTES) {
-      return Promise.reject(new Error('"' + file.name + '" is ' + fileSize(file.size) + '; an icon can be at most 1 MB.'));
+      return Promise.reject(new Error(t('"{0}" is {1}; an icon can be at most 1 MB.', file.name, fileSize(file.size))));
     }
-    if (!file.size) return Promise.reject(new Error('"' + file.name + '" is empty.'));
+    if (!file.size) return Promise.reject(new Error(t('"{0}" is empty.', file.name)));
     return file.arrayBuffer().then(function (buffer) {
       const bytes = new Uint8Array(buffer);
       const type = groupIconType(bytes);
-      if (!type) throw new Error('"' + file.name + '" is not a PNG, JPEG, GIF or WebP image.');
+      if (!type) throw new Error(t('"{0}" is not a PNG, JPEG, GIF or WebP image.', file.name));
       const encode = function () {
         let binary = '';
         for (let offset = 0; offset < bytes.length; offset += 32768) {
@@ -267,11 +285,11 @@
         const size = { width: bitmap.width, height: bitmap.height };
         if (bitmap.close) bitmap.close();
         if (size.width > GROUP_ICON_MAX_SIDE || size.height > GROUP_ICON_MAX_SIDE) {
-          throw new Error('"' + file.name + '" is ' + size.width + ' × ' + size.height + ' pixels; an icon can be at most 2048 × 2048.');
+          throw new Error(t('"{0}" is {1} × {2} pixels; an icon can be at most 2048 × 2048.', file.name, size.width, size.height));
         }
         return { data: encode(), width: size.width, height: size.height };
       }, function () {
-        throw new Error('"' + file.name + '" could not be read as an image; the file may be damaged.');
+        throw new Error(t('"{0}" could not be read as an image; the file may be damaged.', file.name));
       });
     });
   }
@@ -296,11 +314,11 @@
         let data = null;
         try { data = JSON.parse(request.responseText); } catch (error) { data = null; }
         if (request.status === 200 && data && validGroupIcon(data.icon)) return resolve(data.icon);
-        if (data && typeof data.error === 'string' && data.error) return reject(new Error(/csrf_token/.test(data.error) ? 'The server refused the request; reload the page and try again.' : data.error));
-        reject(new Error(request.status === 413 ? 'The image is too large for the server.' : 'The server answered with status ' + request.status + '.'));
+        if (data && typeof data.error === 'string' && data.error) return reject(new Error(/csrf_token/.test(data.error) ? t('The server refused the request; reload the page and try again.') : data.error));
+        reject(new Error(request.status === 413 ? t('The image is too large for the server.') : t('The server answered with status {0}.', request.status)));
       });
-      request.addEventListener('error', function () { reject(new Error('The server could not be reached.')); });
-      request.addEventListener('timeout', function () { reject(new Error('The server did not answer within a minute.')); });
+      request.addEventListener('error', function () { reject(new Error(t('The server could not be reached.'))); });
+      request.addEventListener('timeout', function () { reject(new Error(t('The server did not answer within a minute.'))); });
       const body = new URLSearchParams(fields);
       body.append('csrf_token', window.csrf_token || '');
       request.send(body.toString());
@@ -321,7 +339,7 @@
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-modal', 'true');
       box.setAttribute('aria-labelledby', titleId);
-      const title = element('h2', 'tp-modal-title', 'Icon for "' + group.name + '"');
+      const title = element('h2', 'tp-modal-title', t('Icon for "{0}"', group.name));
       title.id = titleId;
       box.append(title);
 
@@ -351,27 +369,27 @@
         });
         box.append(list);
       };
-      grid(type === 'vm' ? 'VM icons' : 'Container icons', pageAppIcons(type));
-      grid('Symbols', GROUP_ICON_SYMBOLS.map(function (name) { return { name: name.replace(/-o$/, '').replace(/-/g, ' '), icon: 'fa-' + name }; }));
+      grid(type === 'vm' ? t('VM icons') : t('Container icons'), pageAppIcons(type));
+      grid(t('Symbols'), GROUP_ICON_SYMBOLS.map(function (name) { return { name: name.replace(/-o$/, '').replace(/-/g, ' '), icon: 'fa-' + name }; }));
 
-      box.append(element('h3', 'tp-icon-picker-heading', 'Your own image'));
+      box.append(element('h3', 'tp-icon-picker-heading', t('Your own image')));
       const own = element('div', 'tp-icon-own');
       const file = element('input');
       file.type = 'file';
       file.accept = 'image/png,image/jpeg,image/gif,image/webp';
       file.hidden = true;
-      const pick = element('button', 'tp-modal-button', 'Upload from PC…');
+      const pick = element('button', 'tp-modal-button', t('Upload from PC…'));
       pick.type = 'button';
       const address = element('input', 'tp-modal-input');
       address.type = 'url';
       address.placeholder = 'https://example.com/icon.png';
-      address.setAttribute('aria-label', 'Web address of an image');
-      const get = element('button', 'tp-modal-button', 'Fetch');
+      address.setAttribute('aria-label', t('Web address of an image'));
+      const get = element('button', 'tp-modal-button', t('Fetch'));
       get.type = 'button';
       const fromUrl = element('div', 'tp-icon-url');
       fromUrl.append(address, get);
       own.append(pick, file, fromUrl);
-      box.append(own, element('p', 'tp-modal-message tp-icon-hint', 'PNG, JPEG, GIF or WebP, up to 1 MB and 2048 × 2048 pixels. It is saved on the flash drive.'));
+      box.append(own, element('p', 'tp-modal-message tp-icon-hint', t('PNG, JPEG, GIF or WebP, up to 1 MB and 2048 × 2048 pixels. It is saved on the flash drive.')));
       // What is happening: a line of text and a bar (with a share while uploading, moving while
       // the server works), then the result or the problem.
       const status = element('p', 'tp-modal-message tp-icon-status');
@@ -379,7 +397,7 @@
       status.hidden = true;
       const progress = element('div', 'tp-icon-progress');
       progress.setAttribute('role', 'progressbar');
-      progress.setAttribute('aria-label', 'Progress');
+      progress.setAttribute('aria-label', t('Progress'));
       progress.setAttribute('aria-valuemin', '0');
       progress.setAttribute('aria-valuemax', '100');
       progress.hidden = true;
@@ -420,23 +438,23 @@
         const chosen = file.files && file.files[0];
         file.value = '';
         if (!chosen) return;
-        busy('Checking "' + chosen.name + '"…', null);
+        busy(t('Checking "{0}"…', chosen.name), null);
         readGroupIcon(chosen).then(function (image) {
-          const label = '"' + chosen.name + '" (' + fileSize(chosen.size) + (image.width ? ', ' + image.width + ' × ' + image.height + ' pixels' : '') + ')';
-          busy('Uploading ' + label + '…', 0);
+          const label = image.width ? t('"{0}" ({1}, {2} × {3} pixels)', chosen.name, fileSize(chosen.size), image.width, image.height) : t('"{0}" ({1})', chosen.name, fileSize(chosen.size));
+          busy(t('Uploading {0}…', label), 0);
           return uploadGroupIcon({ action: 'upload', data: image.data }, function (fraction) {
-            busy(fraction < 1 ? 'Uploading ' + label + '… ' + Math.round(fraction * 100) + ' %' : 'Saving ' + label + ' on the server…', fraction < 1 ? fraction : null);
+            busy(fraction < 1 ? t('Uploading {0}… {1} %', label, Math.round(fraction * 100)) : t('Saving {0} on the server…', label), fraction < 1 ? fraction : null);
           });
         }).then(function (icon) { close(icon); }, failed);
       });
       const fetchAddress = function () {
         const url = address.value.trim();
         if (!/^https?:\/\/[^\s/?#]+\S*$/i.test(url)) {
-          problem.textContent = 'Enter a web address that starts with http:// or https://.';
+          problem.textContent = t('Enter a web address that starts with http:// or https://.');
           address.focus();
           return;
         }
-        busy('The server downloads and checks the image…', null);
+        busy(t('The server downloads and checks the image…'), null);
         uploadGroupIcon({ action: 'fetch', url: url }).then(function (icon) { close(icon); }, failed);
       };
       get.addEventListener('click', fetchAddress);
@@ -448,10 +466,10 @@
       });
 
       const actions = element('div', 'tp-modal-actions');
-      const reset = element('button', 'tp-modal-button', 'Default icon');
+      const reset = element('button', 'tp-modal-button', t('Default icon'));
       reset.type = 'button';
       reset.addEventListener('click', function () { close(''); });
-      const cancel = element('button', 'tp-modal-button tp-modal-primary', 'Cancel');
+      const cancel = element('button', 'tp-modal-button tp-modal-primary', t('Cancel'));
       cancel.type = 'button';
       cancel.addEventListener('click', function () { close(null); });
       actions.append(reset, cancel);
@@ -506,7 +524,6 @@
    */
   function groupStore(type, changed, saved) {
     const url = PLUGIN_BASE + '/include/docker-groups.php' + (type === 'vm' ? '?type=vm' : '');
-    const noun = type === 'vm' ? 'VMs' : 'containers';
     let menu = null;
     const closeMenu = function () {
       if (menu) menu.remove();
@@ -545,7 +562,7 @@
           })
           .catch(function (error) {
             console.error('Aurora Theme groups:', error);
-            modal({ title: 'Group change not saved', message: 'The server did not accept the change. It will be lost when the page reloads.', confirmLabel: 'OK', hideCancel: true });
+            modal({ title: t('Group change not saved'), message: t('The server did not accept the change. It will be lost when the page reloads.'), confirmLabel: t('OK'), hideCancel: true });
           });
       },
       of: function (name) {
@@ -554,10 +571,12 @@
       // Asks for a name; resolves with the new group, an existing group of that name, or null.
       create: function () {
         return modal({
-          title: 'New group',
-          message: 'Give the group a name. ' + (type === 'vm' ? 'VMs' : 'Containers') + ' are added to it from their folder button, or by dragging them into it while the list is unlocked.',
-          input: { placeholder: 'Group name', maxLength: 60 },
-          confirmLabel: 'Create group',
+          title: t('New group'),
+          message: type === 'vm'
+            ? t('Give the group a name. VMs are added to it from their folder button, or by dragging them into it while the list is unlocked.')
+            : t('Give the group a name. Containers are added to it from their folder button, or by dragging them into it while the list is unlocked.'),
+          input: { placeholder: t('Group name'), maxLength: 60 },
+          confirmLabel: t('Create group'),
         }).then(function (name) {
           if (!name) return null;
           const existing = store.groups.find(function (group) { return group.name.toLowerCase() === name.toLowerCase(); });
@@ -584,13 +603,13 @@
       },
       rename: function (group) {
         modal({
-          title: 'Rename group',
-          input: { value: group.name, placeholder: 'Group name', maxLength: 60 },
+          title: t('Rename group'),
+          input: { value: group.name, placeholder: t('Group name'), maxLength: 60 },
           validate: function (name) {
             const taken = store.groups.some(function (other) { return other !== group && other.name.toLowerCase() === name.toLowerCase(); });
-            return taken ? 'A group with that name already exists.' : '';
+            return taken ? t('A group with that name already exists.') : '';
           },
-          confirmLabel: 'Rename',
+          confirmLabel: t('Rename'),
         }).then(function (name) {
           if (!name || name === group.name) return;
           group.name = name;
@@ -608,9 +627,11 @@
       },
       remove: function (group) {
         modal({
-          title: 'Delete "' + group.name + '"?',
-          message: 'Only the group is removed. Its ' + noun + ' are kept and become ungrouped.',
-          confirmLabel: 'Delete group',
+          title: t('Delete "{0}"?', group.name),
+          message: type === 'vm'
+            ? t('Only the group is removed. Its VMs are kept and become ungrouped.')
+            : t('Only the group is removed. Its containers are kept and become ungrouped.'),
+          confirmLabel: t('Delete group'),
           danger: true,
         }).then(function (confirmed) {
           if (!confirmed) return;
@@ -640,10 +661,10 @@
           entry(group === current ? 'fa-check' : 'fa-folder-o', group.name, function () { store.assign(name, group); });
         });
         if (store.groups.length) list.append(element('li', 'divider'));
-        entry('fa-plus', 'New group…', function () {
+        entry('fa-plus', t('New group…'), function () {
           store.create().then(function (group) { if (group) store.assign(name, group); });
         });
-        if (current) entry('fa-times', 'Remove from group', function () { store.assign(name, null); });
+        if (current) entry('fa-times', t('Remove from group'), function () { store.assign(name, null); });
         document.body.append(list);
         const box = anchor.getBoundingClientRect();
         list.style.cssText = 'display:block;position:fixed;z-index:10001;margin:0';
@@ -653,6 +674,41 @@
       },
     };
     return store;
+  }
+
+  /**
+   * How many members a section has, in words, for its kind of member ('container', 'VM' or
+   * 'orphan image'): "1 container", "3 VMs". Whole texts per kind, so each can be translated.
+   */
+  function memberCount(noun, count) {
+    if (noun === 'VM') return count === 1 ? t('{0} VM', count) : t('{0} VMs', count);
+    if (noun === 'orphan image') return count === 1 ? t('{0} orphan image', count) : t('{0} orphan images', count);
+    return count === 1 ? t('{0} container', count) : t('{0} containers', count);
+  }
+
+  /**
+   * The texts of a section header's buttons and of its "stop all" question for its kind of member,
+   * as whole sentences so each can be translated. Sections of orphan images only have "Remove
+   * all"; those of containers and VMs have start, stop and the group's delete button.
+   */
+  function sectionTexts(noun) {
+    if (noun === 'orphan image') return { removeAll: t('Remove all orphan images in this section') };
+    if (noun === 'VM') {
+      return {
+        startAll: t('Start all stopped VMs in this section'),
+        stopAll: t('Stop all running VMs in this section'),
+        stopTitle: function (count) { return count === 1 ? t('Stop {0} VM?', count) : t('Stop {0} VMs?', count); },
+        stopMessage: function (names) { return t('All running VMs in this section will be stopped: {0}.', names); },
+        deleteGroup: t('Delete group (its VMs stay)'),
+      };
+    }
+    return {
+      startAll: t('Start all stopped containers in this section'),
+      stopAll: t('Stop all running containers in this section'),
+      stopTitle: function (count) { return count === 1 ? t('Stop {0} container?', count) : t('Stop {0} containers?', count); },
+      stopMessage: function (names) { return t('All running containers in this section will be stopped: {0}.', names); },
+      deleteGroup: t('Delete group (its containers stay)'),
+    };
   }
 
   /**
@@ -678,7 +734,7 @@
     if (group) {
       row.tpGroup = group;
       const grip = element('span', 'tp-group-grip');
-      grip.title = 'Drag to move the group';
+      grip.title = t('Drag to move the group');
       grip.setAttribute('aria-hidden', 'true');
       grip.append(element('i', 'fa fa-arrows-v'));
       dragGroup(row, grip, store);
@@ -692,25 +748,25 @@
     }
     const actions = element('div', 'tp-actions');
     const members = function () { return row.tpItems || []; };
-    const plural = options.noun + 's';
+    const texts = sectionTexts(options.noun);
     if (options.removeAll) {
       const remove = element('button', 'tp-group-remove-all');
       remove.type = 'button';
-      remove.title = 'Remove all ' + plural + ' in this section';
-      remove.append(element('i', 'fa fa-trash'), element('span', '', 'Remove all'));
+      remove.title = texts.removeAll;
+      remove.append(element('i', 'fa fa-trash'), element('span', '', t('Remove all')));
       remove.addEventListener('click', function () { if (members().length) options.removeAll(members()); });
       actions.append(remove);
     } else {
-      actions.append(iconButton('play', 'Start all stopped ' + plural + ' in this section', function () {
+      actions.append(iconButton('play', texts.startAll, function () {
         options.start(members().filter(function (item) { return !item.running && !item.paused; }));
       }));
-      actions.append(iconButton('stop', 'Stop all running ' + plural + ' in this section', function () {
+      actions.append(iconButton('stop', texts.stopAll, function () {
         const running = members().filter(function (item) { return item.running; });
         if (!running.length) return;
         modal({
-          title: 'Stop ' + running.length + ' ' + (running.length === 1 ? options.noun : plural) + '?',
-          message: 'All running ' + plural + ' in this section will be stopped: ' + running.map(function (item) { return item.name; }).join(', ') + '.',
-          confirmLabel: 'Stop',
+          title: texts.stopTitle(running.length),
+          message: texts.stopMessage(running.map(function (item) { return item.name; }).join(', ')),
+          confirmLabel: t('Stop'),
           danger: true,
         }).then(function (confirmed) {
           if (confirmed) options.stop(running);
@@ -718,12 +774,12 @@
       }, 'tp-danger'));
     }
     if (group) {
-      row.tpUp = iconButton('arrow-up', 'Move group up', function () { store.move(group, -1); }, 'tp-group-move');
-      row.tpDown = iconButton('arrow-down', 'Move group down', function () { store.move(group, 1); }, 'tp-group-move');
+      row.tpUp = iconButton('arrow-up', t('Move group up'), function () { store.move(group, -1); }, 'tp-group-move');
+      row.tpDown = iconButton('arrow-down', t('Move group down'), function () { store.move(group, 1); }, 'tp-group-move');
       actions.append(row.tpUp, row.tpDown);
-      actions.append(iconButton('picture-o', 'Change the group icon', function () { store.chooseIcon(group); }, 'tp-group-icon-button'));
-      actions.append(iconButton('pencil', 'Rename group', function () { store.rename(group); }));
-      actions.append(iconButton('trash-o', 'Delete group (its ' + plural + ' stay)', function () { store.remove(group); }, 'tp-danger'));
+      actions.append(iconButton('picture-o', t('Change the group icon'), function () { store.chooseIcon(group); }, 'tp-group-icon-button'));
+      actions.append(iconButton('pencil', t('Rename group'), function () { store.rename(group); }));
+      actions.append(iconButton('trash-o', texts.deleteGroup, function () { store.remove(group); }, 'tp-danger'));
     }
     head.append(actions);
     cell.append(head);
@@ -839,7 +895,7 @@
     setText(header.querySelector('.tp-group-name'), section.title);
     const toggle = header.querySelector('.tp-group-toggle');
     if (toggle.title !== section.title) toggle.title = section.title;
-    setText(header.querySelector('.tp-group-count'), section.items.length + ' ' + (section.items.length === 1 ? options.noun : options.noun + 's') + (options.noRunning ? '' : ' · ' + running + ' running'));
+    setText(header.querySelector('.tp-group-count'), memberCount(options.noun, section.items.length) + (options.noRunning ? '' : ' · ' + t('{0} running', running)));
     appStrip(header.querySelector('.tp-group-apps'), section.items.map(options.app), 8);
     header.classList.toggle('tp-collapsed', section.collapsed);
     header.querySelector('.tp-group-toggle').setAttribute('aria-expanded', String(!section.collapsed));
@@ -1011,9 +1067,9 @@
       }
 
       const actions = element('div', 'tp-modal-actions');
-      const cancel = element('button', 'tp-modal-button', options.cancelLabel || 'Cancel');
+      const cancel = element('button', 'tp-modal-button', options.cancelLabel || t('Cancel'));
       cancel.type = 'button';
-      const confirm = element('button', 'tp-modal-button ' + (options.danger ? 'tp-modal-danger' : 'tp-modal-primary'), options.confirmLabel || 'OK');
+      const confirm = element('button', 'tp-modal-button ' + (options.danger ? 'tp-modal-danger' : 'tp-modal-primary'), options.confirmLabel || t('OK'));
       confirm.type = 'button';
       if (!options.hideCancel) actions.append(cancel);
       actions.append(confirm);
@@ -1087,12 +1143,17 @@
   }
 
   /**
-   * "Tower/DisplaySettings" in the page title gives the server name and the page name.
+   * Where the page is: the server's name (from the page title, "Tower/DisplaySettings"), the
+   * tab in Unraid's own name ("Settings", whatever the language; for checks), the tab's label
+   * as the menu shows it (for display) and the sub-page's name.
    */
   function pageInfo() {
     const titleParts = document.title.split('/');
     const active = document.querySelector('#menu .nav-item.active a');
-    const tab = active ? active.textContent.trim() : '';
+    // The menu entry's text is in Unraid's language ("设置"); its address holds the tab's name
+    // as the pages and the checks in this file know it ("Settings").
+    const label = active ? active.textContent.trim() : '';
+    const tab = (active ? (active.getAttribute('href') || '').split('/').filter(Boolean)[0] : '') || label;
     const path = location.pathname.split('/').filter(Boolean);
     const subPage = tab && path[0] === tab && path.length > 1 ? path[path.length - 1] : '';
     // A page with a single section is named after that section's title ("PHP Settings", not
@@ -1105,6 +1166,7 @@
     return {
       server: titleParts.length > 1 ? titleParts[0] : '',
       tab: tab || (titleParts[1] || ''),
+      tabLabel: label || tab || (titleParts[1] || ''),
       // "DisplaySettings" reads better as "Display Settings".
       // ... and "VMTemplates" as "VM Templates".
       subPage: pageTitle || (sectionName && sectionName.length <= 40 ? sectionName : subPage.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').replace(/[._]/g, ' ')),
@@ -1119,7 +1181,7 @@
     if (!header || !info.tab || header.querySelector('.tp-crumb')) return;
     const crumb = element('div', 'tp-crumb');
     const trail = element('span');
-    trail.append(info.server ? info.server + ' / ' : '', element('strong', '', info.subPage || info.tab));
+    trail.append(info.server ? info.server + ' / ' : '', element('strong', '', info.subPage || info.tabLabel));
     crumb.append(trail);
     header.prepend(crumb);
 
@@ -1159,7 +1221,7 @@
     // One round button showing the active theme: a moon while dark, a sun while light.
     const button = element('button', 'tp-theme-switch' + (dark ? ' tp-dark' : ''));
     button.type = 'button';
-    button.title = dark ? 'Switch to the light theme (for all browsers)' : 'Switch to the dark theme (for all browsers)';
+    button.title = dark ? t('Switch to the light theme (for all browsers)') : t('Switch to the dark theme (for all browsers)');
     button.setAttribute('aria-label', button.title);
     button.append(element('i', 'fa ' + (dark ? 'fa-moon-o' : 'fa-sun-o')));
 
@@ -1170,7 +1232,7 @@
       const body = new URLSearchParams({ theme: theme, step: step, csrf_token: window.csrf_token || '' });
       return fetch(PLUGIN_BASE + '/include/theme.php', { method: 'POST', credentials: 'same-origin', body: body })
         .then(function (response) {
-          return response.json().catch(function () { return { error: 'unexpected answer from the server, status ' + response.status }; });
+          return response.json().catch(function () { return { error: t('unexpected answer from the server, status {0}', response.status) }; });
         })
         .then(function (data) {
           if (data.error) throw new Error(data.error);
@@ -1216,7 +1278,7 @@
           // reloads with the new theme all the same.
           return saveConfig(next, 'verify').catch(function (error) {
             console.error('Aurora Theme:', error);
-            return modal({ title: 'Theme changed, settings not confirmed', message: ['The theme was changed, but Aurora could not confirm that your other settings in dynamix.cfg are intact (' + error.message + ').', 'Please check Settings > Display Settings and your notification and parity settings.'], confirmLabel: 'OK', hideCancel: true });
+            return modal({ title: t('Theme changed, settings not confirmed'), message: [t('The theme was changed, but Aurora could not confirm that your other settings in dynamix.cfg are intact ({0}).', error.message), t('Please check Settings > Display Settings and your notification and parity settings.')], confirmLabel: t('OK'), hideCancel: true });
           });
         })
         .then(function () { location.reload(); })
@@ -1226,7 +1288,7 @@
           button.classList.remove('tp-busy');
           button.removeAttribute('aria-busy');
           button.classList.toggle('tp-dark', dark);
-          modal({ title: 'Theme not changed', message: 'The server did not accept the change (' + error.message + '). You can still pick the theme under Settings > Display Settings.', confirmLabel: 'OK', hideCancel: true });
+          modal({ title: t('Theme not changed'), message: t('The server did not accept the change ({0}). You can still pick the theme under Settings > Display Settings.', error.message), confirmLabel: t('OK'), hideCancel: true });
         });
     });
 
@@ -1262,7 +1324,7 @@
     const card = element('div', 'tp-server-card');
     card.title = location.host;
     card.append(element('b', '', info.server));
-    block.append(element('span', 'tp-server-label', 'Connected server'), card);
+    block.append(element('span', 'tp-server-label', t('Connected server')), card);
     menu.prepend(block);
   }
 
@@ -1278,9 +1340,9 @@
     // The Apps tab's search bar sits above the heading on phones (theme.css adds the space).
     if (document.querySelector('.searchAreaHolder')) heading.classList.add('tp-heading-below-search');
     const text = element('div', 'tp-heading-text');
-    const eyebrow = info.subPage ? info.tab : known && known[0];
+    const eyebrow = info.subPage ? info.tabLabel : known && known[0];
     if (eyebrow) text.append(element('p', 'tp-eyebrow', eyebrow));
-    text.append(element('h1', '', info.subPage || info.tab));
+    text.append(element('h1', '', info.subPage || info.tabLabel));
     if (known && !info.subPage) text.append(element('p', 'tp-subtitle', known[1]));
     heading.append(text);
     box.prepend(heading);
@@ -1303,38 +1365,48 @@
     const chip = function () {
       const button = element('button', 'tp-fv-beta' + (both ? ' tp-fv-conflict' : ''));
       button.type = 'button';
-      // The plugin's name with "support" (left out in a narrow top bar) and a small tag.
-      const text = element('span', 'tp-fv-beta-text', both ? name + ' + Plus' : name);
-      if (!both) text.append(element('span', 'tp-fv-beta-word', ' support'));
+      // The plugin's name with "support" (left out in a narrow top bar) and a small tag. The
+      // text is one phrase, so a language can put its words before or after the name.
+      const text = element('span', 'tp-fv-beta-text', both ? name + ' + Plus' : '');
+      if (!both) {
+        const words = t('{0} support', '\u0001').split('\u0001');
+        if (words[0]) {
+          text.append(element('span', 'tp-fv-beta-word', words[0]));
+        }
+        text.append(name);
+        if (words[1]) {
+          text.append(element('span', 'tp-fv-beta-word', words[1]));
+        }
+      }
       if (both) {
-        button.title = name + ' and FolderView Plus are both installed. This is not supported. Click for details.';
-        button.append(element('i', 'fa fa-exclamation-triangle'), text, element('span', 'tp-fv-beta-tag', 'Not supported'));
+        button.title = t('{0} and FolderView Plus are both installed. This is not supported. Click for details.', name);
+        button.append(element('i', 'fa fa-exclamation-triangle'), text, element('span', 'tp-fv-beta-tag', t('Not supported')));
       } else {
-        button.title = name + ' support is in beta and still has compatibility issues. Click for details.';
-        button.append(element('i', 'fa fa-info-circle'), text, element('span', 'tp-fv-beta-tag', 'Beta'));
+        button.title = t('{0} support is in beta and still has compatibility issues. Click for details.', name);
+        button.append(element('i', 'fa fa-info-circle'), text, element('span', 'tp-fv-beta-tag', t('Beta')));
       }
       button.addEventListener('click', function () {
         if (both) {
           modal({
-            title: name + ' and FolderView Plus are both installed',
+            title: t('{0} and FolderView Plus are both installed', name),
             message: [
-              'Running both folder plugins at the same time is not supported. FolderView Plus says so itself: while ' + name + ' is installed it pauses its own folders ("safe mode") and asks to remove the other plugin.',
-              'Aurora then follows ' + name + '. Keep the one you want to use and remove the other under Plugins.',
+              t('Running both folder plugins at the same time is not supported. FolderView Plus says so itself: while {0} is installed it pauses its own folders ("safe mode") and asks to remove the other plugin.', name),
+              t('Aurora then follows {0}. Keep the one you want to use and remove the other under Plugins.', name),
             ],
-            confirmLabel: 'Open Plugins',
-            cancelLabel: 'Close',
+            confirmLabel: t('Open Plugins'),
+            cancelLabel: t('Close'),
           }).then(function (open) {
             if (open) location.href = '/Plugins';
           });
           return;
         }
         modal({
-          title: name + ' support is in beta',
+          title: t('{0} support is in beta', name),
           message: [
-            'Aurora works with FolderView3 and FolderView Plus, but their support is still in beta: some pages and settings can still show compatibility issues.',
-            'I am working on full support. If something looks wrong, please report it on GitHub (Settings > User Utilities > Aurora Theme has a form for it).',
+            t('Aurora works with FolderView3 and FolderView Plus, but their support is still in beta: some pages and settings can still show compatibility issues.'),
+            t('I am working on full support. If something looks wrong, please report it on GitHub (Settings > User Utilities > Aurora Theme has a form for it).'),
           ],
-          confirmLabel: 'OK',
+          confirmLabel: t('OK'),
           hideCancel: true,
         });
       });
@@ -1383,13 +1455,13 @@
     if (!(window.auroraDockerView && window.auroraDockerView.folderView && PLUGIN_BASE) || folderViewPlus()) return null;
     const viewSwitch = element('div', 'tp-segment tp-view-switch');
     viewSwitch.setAttribute('role', 'group');
-    viewSwitch.setAttribute('aria-label', 'List view');
+    viewSwitch.setAttribute('aria-label', t('List view'));
     [['aurora', 'Aurora'], ['folderview', 'FolderView3']].forEach(function (option) {
       const button = element('button', 'tp-tab', option[1]);
       button.type = 'button';
       const active = (window.auroraDockerView.mode === 'aurora') === (option[0] === 'aurora');
       button.setAttribute('aria-selected', String(active));
-      button.title = option[0] === 'aurora' ? 'Aurora\'s list: columns, groups, filters and search' : 'The FolderView3 plugin\'s folders';
+      button.title = option[0] === 'aurora' ? t('Aurora\'s list: columns, groups, filters and search') : t('The FolderView3 plugin\'s folders');
       const save = function () {
         button.disabled = true;
         const body = new URLSearchParams({ view: option[0], csrf_token: window.csrf_token || '' });
@@ -1401,7 +1473,7 @@
           .catch(function (error) {
             console.error('Aurora Theme view:', error);
             button.disabled = false;
-            modal({ title: 'View not changed', message: 'The server did not accept the change.', confirmLabel: 'OK', hideCancel: true });
+            modal({ title: t('View not changed'), message: t('The server did not accept the change.'), confirmLabel: t('OK'), hideCancel: true });
           });
       };
       button.addEventListener('click', function () {
@@ -1412,14 +1484,14 @@
         }
         // FolderView's folders are fitted to the theme, but not all of the plugin is.
         modal({
-          title: 'Switch to FolderView3?',
+          title: t('Switch to FolderView3?'),
           message: [
-            'Your containers and VMs will be shown in FolderView3\'s folders, fitted to the Aurora look, and a folder opens with a single click.',
-            'Aurora doesn\'t support every feature of the FolderView3 plugin yet. Some of its options and layouts may look a little different here, or not appear at all.',
-            'You can switch back to Aurora\'s view at any time with the same switch.',
+            t('Your containers and VMs will be shown in FolderView3\'s folders, fitted to the Aurora look, and a folder opens with a single click.'),
+            t('Aurora doesn\'t support every feature of the FolderView3 plugin yet. Some of its options and layouts may look a little different here, or not appear at all.'),
+            t('You can switch back to Aurora\'s view at any time with the same switch.'),
           ],
-          cancelLabel: 'Stay with Aurora',
-          confirmLabel: 'Switch to FolderView3',
+          cancelLabel: t('Stay with Aurora'),
+          confirmLabel: t('Switch to FolderView3'),
         }).then(function (confirmed) {
           if (confirmed) save();
         });
@@ -1465,7 +1537,7 @@
     // list, kept it busy (the tab hung). The tab is left alone entirely.
     if (folderViewPlus()) return;
     const anchor = table.closest('.TableContainer') || table;
-    const filters = [['all', 'All'], ['running', 'Running'], ['stopped', 'Stopped'], ['updates', 'Updates']];
+    const filters = [['all', t('All')], ['running', t('Running')], ['stopped', t('Stopped')], ['updates', t('Updates')]];
     let activeFilter = 'all';
     // FolderView (folder.view, .view2, .view3) turns rows into folders and keeps the members of
     // closed folders inside the folder's row. Then the theme leaves the rows to it: no compact
@@ -1486,7 +1558,7 @@
     // the name cell, which the compact view hides; its row is marked busy (tp-busy), so the
     // status column's pill spins too, and the pills say what is happening ("stopping"). The
     // reloaded list brings new rows without the mark.
-    const BUSY = { start: 'starting', stop: 'stopping', restart: 'restarting', pause: 'pausing', resume: 'resuming' };
+    const BUSY = { start: t('starting'), stop: t('stopping'), restart: t('restarting'), pause: t('pausing'), resume: t('resuming') };
     if (typeof window.eventControl === 'function' && !window.eventControl.tpBusy) {
       const eventControl = window.eventControl;
       window.eventControl = function (params, spin) {
@@ -1509,7 +1581,7 @@
 
     if (canCompact) {
       [...headRow.children].forEach(function (cell, index) { cell.classList.add('tp-c-' + COLUMNS[index]); });
-      [['webui', 'WebUI'], ['status', 'Status'], ['cpu', 'CPU'], ['mem', 'Memory'], ['actions', '']].forEach(function (extra) {
+      [['webui', t('WebUI')], ['status', t('Status')], ['cpu', 'CPU'], ['mem', t('Memory')], ['actions', '']].forEach(function (extra) {
         headRow.append(element('th', 'tp-extra tp-c-' + extra[0], extra[1]));
       });
     }
@@ -1570,8 +1642,8 @@
       const webuiCell = element('td', 'tp-extra tp-c-webui');
       if (running && /^https?:\/\/[^\s\[\]'"<>]+$/.test(webui)) {
         const link = webuiOpener(element('a', 'tp-webui'), webui);
-        link.title = 'Open ' + webui;
-        link.setAttribute('aria-label', 'Open the web interface of ' + name);
+        link.title = t('Open {0}', webui);
+        link.setAttribute('aria-label', t('Open the web interface of {0}', name));
         link.append(element('i', 'fa fa-external-link'));
         webuiCell.append(link);
       } else {
@@ -1612,19 +1684,19 @@
       const control = function (action) {
         return function () { if (typeof window.eventControl === 'function') window.eventControl({ action: action, container: id }, 'loadlist'); };
       };
-      actions.append(iconButton('navicon', 'View ' + name + ' logs', function () {
+      actions.append(iconButton('navicon', t('View {0} logs', name), function () {
         if (typeof window.openTerminal === 'function') window.openTerminal('docker', name, '.log');
       }));
-      if (paused) actions.append(iconButton('play', 'Resume ' + name, control('resume')));
-      else if (running) actions.append(iconButton('refresh', 'Restart ' + name, control('restart')), iconButton('stop', 'Stop ' + name, control('stop'), 'tp-danger'));
-      else actions.append(iconButton('play', 'Start ' + name, control('start'), 'tp-primary'));
-      actions.append(iconButton('folder-o', 'Group for ' + name, function (event) {
+      if (paused) actions.append(iconButton('play', t('Resume {0}', name), control('resume')));
+      else if (running) actions.append(iconButton('refresh', t('Restart {0}', name), control('restart')), iconButton('stop', t('Stop {0}', name), control('stop'), 'tp-danger'));
+      else actions.append(iconButton('play', t('Start {0}', name), control('start'), 'tp-primary'));
+      actions.append(iconButton('folder-o', t('Group for {0}', name), function (event) {
         event.stopPropagation();
         store.openMenu(event.currentTarget, name);
       }));
       // Unraid's full menu (WebUI, console, edit, remove, ...) opens from the container icon;
       // the click is passed on with this button's position so the menu appears next to it.
-      actions.append(iconButton('ellipsis-h', 'More actions for ' + name, function (event) {
+      actions.append(iconButton('ellipsis-h', t('More actions for {0}', name), function (event) {
         event.stopPropagation();
         if (trigger) openMenuFrom(trigger, event.currentTarget);
       }));
@@ -1636,11 +1708,11 @@
     const toolbar = element('div', 'tp-toolbar');
     const tabs = element('div', 'tp-tabs');
     tabs.setAttribute('role', 'tablist');
-    tabs.setAttribute('aria-label', 'Filter containers');
+    tabs.setAttribute('aria-label', t('Filter containers'));
     const search = element('input', 'tp-search');
     search.type = 'text';
-    search.placeholder = 'Search containers';
-    search.setAttribute('aria-label', 'Search containers');
+    search.placeholder = t('Search containers');
+    search.setAttribute('aria-label', t('Search containers'));
     const counts = {};
     filters.forEach(function (filter) {
       const tab = element('button', 'tp-tab', filter[1] + ' ');
@@ -1678,8 +1750,8 @@
     if (nativeToggle && nativeSwitch) {
       const segment = element('div', 'tp-segment');
       segment.setAttribute('role', 'group');
-      segment.setAttribute('aria-label', 'Detail level');
-      modeButtons = ['Basic', 'Advanced'].map(function (label, index) {
+      segment.setAttribute('aria-label', t('Detail level'));
+      modeButtons = [t('Basic'), t('Advanced')].map(function (label, index) {
         const button = element('button', 'tp-tab', label);
         button.type = 'button';
         button.addEventListener('click', function () {
@@ -1693,9 +1765,9 @@
       nativeToggle.closest('.ToggleViewMode').classList.add('tp-native-hidden');
     }
     if (toolbar.tpViewButton) tools.append(toolbar.tpViewButton);
-    const newGroupButton = element('button', 'tp-tab', '+ Group');
+    const newGroupButton = element('button', 'tp-tab', t('+ Group'));
     newGroupButton.type = 'button';
-    newGroupButton.title = 'Create an application group';
+    newGroupButton.title = t('Create an application group');
     newGroupButton.setAttribute('aria-selected', 'true');
     newGroupButton.addEventListener('click', function () {
       store.create().then(function (group) { if (group) store.save(); });
@@ -1789,9 +1861,11 @@
      */
     function removeImages(items) {
       modal({
-        title: 'Remove ' + items.length + ' orphan ' + (items.length === 1 ? 'image' : 'images') + '?',
-        message: 'No container uses ' + (items.length === 1 ? 'this image' : 'these images') + '. ' + (items.length === 1 ? 'It' : 'They') + ' will be deleted from Docker: ' + items.map(function (item) { return item.name; }).join(', ') + '.',
-        confirmLabel: 'Remove all',
+        title: items.length === 1 ? t('Remove {0} orphan image?', items.length) : t('Remove {0} orphan images?', items.length),
+        message: items.length === 1
+          ? t('No container uses this image. It will be deleted from Docker: {0}.', items.map(function (item) { return item.name; }).join(', '))
+          : t('No container uses these images. They will be deleted from Docker: {0}.', items.map(function (item) { return item.name; }).join(', ')),
+        confirmLabel: t('Remove all'),
         danger: true,
       }).then(function (confirmed) {
         if (confirmed) runAll('remove_image', items.map(function (item) { return item.id; }), 'image');
@@ -1840,9 +1914,9 @@
       const grouped = sections.length > 0;
       if (grouped) {
         const rest = rows.filter(function (item) { return !store.of(item.name); });
-        if (rest.length) sections.push({ key: UNGROUPED, group: null, title: 'Ungrouped', items: rest });
+        if (rest.length) sections.push({ key: UNGROUPED, group: null, title: t('Ungrouped'), items: rest });
       }
-      if (orphans.length) sections.push({ key: ORPHANS, group: null, title: 'Orphans', items: orphans, orphans: true });
+      if (orphans.length) sections.push({ key: ORPHANS, group: null, title: t('Orphans'), items: orphans, orphans: true });
       const wanted = new Set(sections.map(function (section) { return section.key; }));
       groupRows.forEach(function (row, key) {
         if (!wanted.has(key)) {
@@ -2038,19 +2112,19 @@
         button.setAttribute('aria-selected', String(Boolean(nativeToggle.checked) === Boolean(index)));
       });
       if (toolbar.tpViewButton) {
-        toolbar.tpViewButton.textContent = compact ? 'All columns' : 'Compact view';
-        toolbar.tpViewButton.title = compact ? 'Show every column of Unraid\'s table' : 'Show the compact container list';
+        toolbar.tpViewButton.textContent = compact ? t('All columns') : t('Compact view');
+        toolbar.tpViewButton.title = compact ? t('Show every column of Unraid\'s table') : t('Show the compact container list');
       }
       const running = rows.filter(function (item) { return item.running; }).length;
       const paused = rows.filter(function (item) { return item.paused; }).length;
       const updates = rows.filter(function (item) { return item.update; }).length;
       const stopped = rows.length - running - paused;
 
-      const strip = summaryStrip('tp-docker-summary', 'Docker summary', [
-        { label: 'Containers', value: rows.length, detail: 'total' },
-        { label: 'Running', value: running, detail: paused ? paused + ' paused' : 'started', tone: 'good' },
-        { label: 'Stopped', value: stopped, detail: 'not running' },
-        { label: 'Updates available', value: updates, detail: updates === 1 ? 'image' : 'images', tone: updates ? 'warn' : '' },
+      const strip = summaryStrip('tp-docker-summary', t('Docker summary'), [
+        { label: t('Containers'), value: rows.length, detail: t('total') },
+        { label: t('Running'), value: running, detail: paused ? t('{0} paused', paused) : t('started'), tone: 'good' },
+        { label: t('Stopped'), value: stopped, detail: t('not running') },
+        { label: t('Updates available'), value: updates, detail: updates === 1 ? t('image') : t('images'), tone: updates ? 'warn' : '' },
       ]);
       if (!strip.isConnected) anchor.before(strip);
       if (!toolbar.isConnected) anchor.before(toolbar);
@@ -2108,14 +2182,14 @@
     // that can take a while, and a longer wait gets a message saying so.
     const loading = element('div', 'tp-docker-loading');
     loading.setAttribute('role', 'status');
-    const loadingText = element('span', 'tp-docker-loading-text', 'Loading containers…');
+    const loadingText = element('span', 'tp-docker-loading-text', t('Loading containers…'));
     loading.append(element('span', 'tp-loader'), loadingText);
     table.after(loading);
     // Unraid's own spinner would show over it after half a second (see enhance.css).
     document.body.classList.add('tp-docker-loading-on');
     const loadingTimers = [
-      [3000, 'Still loading. Docker is taking a moment to list the containers.'],
-      [10000, 'Docker has not answered yet. The service may still be starting, or a container is busy.'],
+      [3000, t('Still loading. Docker is taking a moment to list the containers.')],
+      [10000, t('Docker has not answered yet. The service may still be starting, or a container is busy.')],
     ].map(function (step) {
       return setTimeout(function () { loadingText.textContent = step[1]; }, step[0]);
     });
@@ -2180,19 +2254,24 @@
      */
     function render() {
       const uptime = text('span.uptime');
-      const uptimeParts = uptime.match(/^(\d+\s+\w+),?\s*(.*)$/);
+      // "2 hours, 9 minutes" or "2 小时, 17 分钟": the first part is the figure, the rest its detail.
+      const uptimeParts = uptime.match(/^([^,，]+)[,，]?\s*(.*)$/);
       const cpu = text('span.cpu.load');
       const memory = text('span.sys0_.load');
       const memorySize = (memoryInfo.match(/Memory:\s*([\d.,]+\s*\w+)/) || [])[1] || '';
       const array = arrayHeader ? arrayHeader.textContent.replace(/\s+/g, ' ').trim() : '';
-      const arrayParts = array.match(/^(.*?)\s+used of\s+(.*?)\s*\(([\d.,]+)\s*%\)/);
+      // "1.2 TB used of 8 TB (15.0 %)" in Unraid's language ("已使用 1.2 TB/8 TB，15.0 %"): the
+      // words differ, the two sizes (used, then total) and the percentage are always there.
+      const arraySizes = array.match(/[\d.,]*\d\s*[KMGTPEZY]?i?B\b/g) || [];
+      const arrayPercent = array.match(/([\d.,]*\d)\s*%/);
+      const arrayParts = arrayPercent && arraySizes.length >= 2 ? [array, arraySizes[0], arraySizes[1], arrayPercent[1]] : null;
       const items = [];
-      if (uptime) items.push({ label: 'Uptime', value: uptimeParts ? uptimeParts[1] : uptime, detail: uptimeParts ? uptimeParts[2] : '' });
-      if (cpu) items.push({ label: 'CPU load', value: cpu, detail: 'overall', tone: 'accent' });
-      if (memory) items.push({ label: 'Memory', value: memory, detail: memorySize ? 'of ' + memorySize : 'in use', tone: 'accent' });
-      if (arrayParts) items.push({ label: 'Array', value: arrayParts[3] + '%', detail: arrayParts[1] + ' of ' + arrayParts[2], tone: 'good' });
+      if (uptime) items.push({ label: t('Uptime'), value: uptimeParts ? uptimeParts[1] : uptime, detail: uptimeParts ? uptimeParts[2] : '' });
+      if (cpu) items.push({ label: t('CPU load'), value: cpu, detail: t('overall'), tone: 'accent' });
+      if (memory) items.push({ label: t('Memory'), value: memory, detail: memorySize ? t('of {0}', memorySize) : t('in use'), tone: 'accent' });
+      if (arrayParts) items.push({ label: t('Array'), value: arrayParts[3] + '%', detail: t('{0} of {1}', arrayParts[1], arrayParts[2]), tone: 'good' });
       if (!items.length) return;
-      const strip = summaryStrip('tp-dashboard-summary', 'Server summary', items);
+      const strip = summaryStrip('tp-dashboard-summary', t('Server summary'), items);
       if (!strip.isConnected) grid.before(strip);
     }
 
@@ -2440,8 +2519,8 @@
         if (chip.classList.contains('tp-update') !== update) chip.classList.toggle('tp-update', update);
         // The tooltip is only taken away again if it is ours.
         const hand = chip.querySelector(':scope > span.hand');
-        if (hand && update && !hand.title) hand.title = 'Update available';
-        else if (hand && !update && hand.title === 'Update available') hand.removeAttribute('title');
+        if (hand && update && !hand.title) hand.title = t('Update available');
+        else if (hand && !update && hand.title === t('Update available')) hand.removeAttribute('title');
       });
     };
     // Not debounced: marked before the next paint, so a stopped container with an update that
@@ -2494,13 +2573,13 @@
       const title = element('h2', 'tp-modal-title', ct.name);
       title.id = 'tp-ct-title';
       const meta = element('div', 'tp-ct-meta');
-      meta.append(element('span', 'tp-ct-status', { running: 'Running', paused: 'Paused', stopped: 'Stopped' }[state]));
-      meta.append(element('span', 'tp-ct-tag', ct.autostart ? 'Autostart on' : 'Autostart off'));
-      if (ct.update === '1') meta.append(element('span', 'tp-ct-tag tp-ct-update', 'Update available'));
+      meta.append(element('span', 'tp-ct-status', { running: t('Running'), paused: t('Paused'), stopped: t('Stopped') }[state]));
+      meta.append(element('span', 'tp-ct-tag', ct.autostart ? t('Autostart on') : t('Autostart off')));
+      if (ct.update === '1') meta.append(element('span', 'tp-ct-tag tp-ct-update', t('Update available')));
       text.append(title, meta);
       const closeButton = element('button', 'tp-ct-close');
       closeButton.type = 'button';
-      closeButton.setAttribute('aria-label', 'Close');
+      closeButton.setAttribute('aria-label', t('Close'));
       closeButton.append(element('i', 'fa fa-times'));
       head.append(icon, text, closeButton);
       box.append(head);
@@ -2549,33 +2628,33 @@
 
       const primary = element('div', 'tp-ct-primary');
       if (state === 'running') {
-        if (ct.webui) primary.append(link('globe', 'Open WebUI', ct.webui, true));
-        primary.append(button('stop', 'Stop', control('stop'), 'danger-soft'), button('refresh', 'Restart', control('restart')), button('pause', 'Pause', control('pause')));
+        if (ct.webui) primary.append(link('globe', t('Open WebUI'), ct.webui, true));
+        primary.append(button('stop', t('Stop'), control('stop'), 'danger-soft'), button('refresh', t('Restart'), control('restart')), button('pause', t('Pause'), control('pause')));
       } else if (state === 'paused') {
-        primary.append(button('play', 'Resume', control('resume'), 'go'), button('refresh', 'Restart', control('restart')), button('stop', 'Stop', control('stop'), 'danger-soft'));
+        primary.append(button('play', t('Resume'), control('resume'), 'go'), button('refresh', t('Restart'), control('restart')), button('stop', t('Stop'), control('stop'), 'danger-soft'));
       } else {
-        primary.append(button('play', 'Start', control('start'), 'go'));
+        primary.append(button('play', t('Start'), control('start'), 'go'));
       }
       const firstPrimary = primary.firstElementChild;
       if (firstPrimary) firstPrimary.classList.add('tp-ct-main');
       box.append(primary);
 
       const tools = element('div', 'tp-ct-grid');
-      if (state === 'running') tools.append(button('terminal', 'Console', call('openTerminal', 'docker', ct.name, ct.shell)));
-      tools.append(button('align-left', 'Logs', call('openTerminal', 'docker', ct.name, '.log')));
-      if (ct.update === '1') tools.append(button('cloud-download', 'Update', call('updateContainer', ct.name), 'accent'));
-      if (ct.template) tools.append(button('pencil', 'Edit', call('editContainer', ct.name, ct.template)));
-      tools.append(button('trash', 'Remove', call('rmContainer', ct.name, ct.image, ct.id), 'danger'));
-      box.append(element('h3', 'tp-ct-section', 'Manage'), tools);
+      if (state === 'running') tools.append(button('terminal', t('Console'), call('openTerminal', 'docker', ct.name, ct.shell)));
+      tools.append(button('align-left', t('Logs'), call('openTerminal', 'docker', ct.name, '.log')));
+      if (ct.update === '1') tools.append(button('cloud-download', t('Update'), call('updateContainer', ct.name), 'accent'));
+      if (ct.template) tools.append(button('pencil', t('Edit'), call('editContainer', ct.name, ct.template)));
+      tools.append(button('trash', t('Remove'), call('rmContainer', ct.name, ct.image, ct.id), 'danger'));
+      box.append(element('h3', 'tp-ct-section', t('Manage')), tools);
 
       const links = element('div', 'tp-ct-grid');
-      if (state === 'running' && ct.tswebui) links.append(link('globe', 'Tailscale WebUI', ct.tswebui, true));
-      if (ct.readme) links.append(link('book', 'Read me first', ct.readme));
-      if (ct.project) links.append(link('life-ring', 'Project page', ct.project));
-      if (ct.support) links.append(link('question-circle', 'Support', ct.support));
-      if (ct.registry) links.append(link('info-circle', 'More info', ct.registry));
-      if (ct.donate) links.append(link('heart', 'Donate', ct.donate));
-      if (links.children.length) box.append(element('h3', 'tp-ct-section', 'Links'), links);
+      if (state === 'running' && ct.tswebui) links.append(link('globe', t('Tailscale WebUI'), ct.tswebui, true));
+      if (ct.readme) links.append(link('book', t('Read me first'), ct.readme));
+      if (ct.project) links.append(link('life-ring', t('Project page'), ct.project));
+      if (ct.support) links.append(link('question-circle', t('Support'), ct.support));
+      if (ct.registry) links.append(link('info-circle', t('More info'), ct.registry));
+      if (ct.donate) links.append(link('heart', t('Donate'), ct.donate));
+      if (links.children.length) box.append(element('h3', 'tp-ct-section', t('Links')), links);
 
       /**
        * Keyboard handling in the container window: Escape closes it, Tab keeps the focus among its
@@ -2675,10 +2754,10 @@
 
     // Summary chips: total power and, with one processor, its temperature.
     const stats = element('div', 'tp-cpu-stats');
-    stats.append(chip('fa-bolt', 'Total power', total, afterColon));
+    stats.append(chip('fa-bolt', t('Total power'), total, afterColon));
     const temp0 = document.getElementById('cpu-temp0');
     const headTemp = temp0 && temp0.closest('.head_info');
-    if (headTemp) stats.append(chip('fa-thermometer-half', 'Temperature', temp0, function (text) { return text.trim(); }));
+    if (headTemp) stats.append(chip('fa-thermometer-half', t('Temperature'), temp0, function (text) { return text.trim(); }));
     const headInfo = total.closest('.head_info');
     if (headInfo) {
       headInfo.parentNode.insertBefore(stats, headInfo);
@@ -2692,8 +2771,8 @@
       const line = power.closest('span.cpu_open');
       const row = line.closest('tr');
       const temp = document.getElementById('cpu-temp' + index);
-      const chips = [chip('fa-bolt', 'Power', power, function (text) { return text.trim(); })];
-      if (temp && line.contains(temp)) chips.push(chip('fa-thermometer-half', 'Temperature', temp, function (text) { return text.trim(); }));
+      const chips = [chip('fa-bolt', t('Power'), power, function (text) { return text.trim(); })];
+      if (temp && line.contains(temp)) chips.push(chip('fa-thermometer-half', t('Temperature'), temp, function (text) { return text.trim(); }));
       [...line.childNodes].forEach(function (node) { node.remove(); });
       const hidden = element('span', 'tp-cpu-source');
       hidden.append(power);
@@ -3040,7 +3119,7 @@
         return { name: group.name, key: 'g:' + group.name, group: group, members: members };
       });
       if (sections.some(function (section) { return section.members.length; })) {
-        sections.push({ name: 'Ungrouped', key: UNGROUPED_KEY, members: chips.filter(function (chip) { return !placed.has(chip); }) });
+        sections.push({ name: t('Ungrouped'), key: UNGROUPED_KEY, members: chips.filter(function (chip) { return !placed.has(chip); }) });
       }
       const keys = new Set(sections.map(function (section) { return section.key; }));
       parts.forEach(function (part, key) {
@@ -3063,7 +3142,7 @@
         }
         const isCollapsed = collapsed.has(section.key);
         const running = members.filter(function (chip) { return chip.classList.contains('started'); }).length;
-        const count = members.length + ' ' + noun + (members.length === 1 ? '' : 's') + ' · ' + running + ' running';
+        const count = memberCount(noun, members.length) + ' · ' + t('{0} running', running);
         if (part.count.textContent !== count) part.count.textContent = count;
         appStrip(part.apps, chipApps(members), 4);
         part.chip.title = section.name + ': ' + count;
@@ -3210,11 +3289,11 @@
 
     const widget = element('a', 'tp-usage' + (tone ? ' tp-usage-' + tone : '') + (percent ? '' : ' tp-usage-off'));
     widget.href = '/Main';
-    widget.title = (percent ? 'Array ' + text + ' used' : 'Array ' + (text || 'offline')) + '. Open Main';
+    widget.title = percent ? t('Array {0} used. Open Main', text) : t('Array {0}. Open Main', text || t('offline'));
     const icon = element('span', 'tp-usage-icon');
     icon.append(element('i', 'fa fa-hdd-o'));
     const head = element('span', 'tp-usage-head');
-    head.append(element('span', 'tp-usage-label', 'Array'), element('span', 'tp-usage-value', percent ? text : text || 'offline'));
+    head.append(element('span', 'tp-usage-label', t('Array')), element('span', 'tp-usage-value', percent ? text : text || t('offline')));
     const track = element('span', 'tp-usage-track');
     const bar = element('span', 'tp-usage-fill');
     bar.style.width = percent ? Math.min(100, Number(percent[1])) + '%' : '0';
@@ -3292,7 +3371,7 @@
           notice.append(element('span', 'tp-loader'), element('span', 'tp-nav-progress-text'));
           document.body.append(notice);
         }
-        notice.querySelector('.tp-nav-progress-text').textContent = 'Opening ' + name + '…';
+        notice.querySelector('.tp-nav-progress-text').textContent = t('Opening {0}…', name);
       }, 250);
     });
     // Coming back with the browser's Back button can restore this page as it was left.
@@ -3323,8 +3402,8 @@
         const link = item.querySelector('a');
         item.classList.toggle('tp-help-none', none);
         if (!link) return;
-        if (!link.dataset.tpTitle) link.dataset.tpTitle = link.title || 'Help';
-        link.title = none ? 'No help on this page' : link.dataset.tpTitle;
+        if (!link.dataset.tpTitle) link.dataset.tpTitle = link.title || t('Help');
+        link.title = none ? t('No help on this page') : link.dataset.tpTitle;
         link.setAttribute('aria-disabled', none ? 'true' : 'false');
       });
     };
@@ -3529,12 +3608,12 @@
     const wrap = element('div', 'tp-panel-search');
     const field = element('input', 'tp-panel-search-input');
     field.type = 'search';
-    field.placeholder = 'Search ' + info.tab.toLowerCase() + '…';
-    field.setAttribute('aria-label', 'Search ' + info.tab.toLowerCase());
+    field.placeholder = info.tab === 'Settings' ? t('Search settings…') : t('Search tools…');
+    field.setAttribute('aria-label', info.tab === 'Settings' ? t('Search settings') : t('Search tools'));
     const count = element('span', 'tp-panel-search-count');
     count.setAttribute('aria-live', 'polite');
     wrap.append(field, count);
-    const empty = element('p', 'tp-panel-search-empty', 'Nothing matches this search.');
+    const empty = element('p', 'tp-panel-search-empty', t('Nothing matches this search.'));
     empty.hidden = true;
 
     const heading = document.querySelector('#displaybox .tp-heading');
@@ -3566,7 +3645,7 @@
         const title = group.previousElementSibling;
         if (title && title.matches('div.title')) title.classList.toggle('tp-filtered-out', !visible);
       });
-      count.textContent = words.length ? shown + ' of ' + items.length : '';
+      count.textContent = words.length ? t('{0} of {1}', shown, items.length) : '';
       empty.hidden = shown > 0;
     }
     field.addEventListener('input', filter);
@@ -3625,9 +3704,9 @@
     const firstTitle = firstGroup.previousElementSibling && firstGroup.previousElementSibling.matches('div.title') ? firstGroup.previousElementSibling : firstGroup;
     const title = element('div', 'title tp-fav-title');
     const left = element('span', 'left');
-    left.append(element('i', 'fa fa-star title'), document.createTextNode('Favourites'));
+    left.append(element('i', 'fa fa-star title'), document.createTextNode(t('Favourites')));
     title.append(left);
-    const hint = element('p', 'tp-fav-hint', 'Star a card to pin it here. Starred cards leave their own section until the star is removed.');
+    const hint = element('p', 'tp-fav-hint', t('Star a card to pin it here. Starred cards leave their own section until the star is removed.'));
     const group = element('div', 'Panels tp-fav-panels');
     firstTitle.before(title, group, hint);
 
@@ -3644,7 +3723,7 @@
         const name = (card.panel.querySelector('.PanelText') || card.panel).textContent.trim();
         star.classList.toggle('tp-on', starred);
         star.setAttribute('aria-pressed', starred ? 'true' : 'false');
-        star.title = (starred ? 'Remove ' : 'Add ') + name + (starred ? ' from favourites' : ' to favourites');
+        star.title = starred ? t('Remove {0} from favourites', name) : t('Add {0} to favourites', name);
         star.setAttribute('aria-label', star.title);
         card.panel.classList.toggle('tp-fav', starred);
       });
@@ -3684,7 +3763,7 @@
           console.error('Aurora Theme favourites:', error);
           favourites = before;
           place();
-          modal({ title: 'Favourite not saved', message: 'The server did not accept the change, so the card is back where it was.', confirmLabel: 'OK', hideCancel: true });
+          modal({ title: t('Favourite not saved'), message: t('The server did not accept the change, so the card is back where it was.'), confirmLabel: t('OK'), hideCancel: true });
         });
     }
 
@@ -3965,14 +4044,14 @@
      */
     function check(item, rows) {
       const text = item.field.value.trim();
-      if (!text) return item.required ? [false, 'A port is required here.'] : [null, ''];
+      if (!text) return item.required ? [false, t('A port is required here.')] : [null, ''];
       // A single port, or a range such as 8000-8010.
       const match = /^(\d+)(?:-(\d+))?$/.exec(text);
-      if (!match) return [false, 'Use a port number (1 to 65535) or a range such as 8000-8010.'];
+      if (!match) return [false, t('Use a port number (1 to 65535) or a range such as 8000-8010.')];
       const first = Number(match[1]);
       const last = match[2] ? Number(match[2]) : first;
-      if (first < 1 || last > 65535 || first > 65535) return [false, 'Ports go from 1 to 65535.'];
-      if (last < first) return [false, 'A range starts with the lower port.'];
+      if (first < 1 || last > 65535 || first > 65535) return [false, t('Ports go from 1 to 65535.')];
+      if (last < first) return [false, t('A range starts with the lower port.')];
       const inRange = function (value) { return value >= first && value <= last; };
       const span = function (value) {
         const parts = /^(\d+)(?:-(\d+))?$/.exec(String(value).trim());
@@ -3982,8 +4061,8 @@
         const range = other !== item && other.proto === item.proto && span(other.field.value);
         return range && range[0] <= last && range[1] >= first;
       });
-      if (twin) return [false, 'Also used for "' + (twin.name || 'another port') + '" in this container (' + item.proto.toUpperCase() + ').'];
-      if (!sharesHostAddress()) return [true, 'Valid. This container has its own address, so the port cannot clash.'];
+      if (twin) return [false, t('Also used for "{0}" in this container ({1}).', twin.name || t('another port'), item.proto.toUpperCase())];
+      if (!sharesHostAddress()) return [true, t('Valid. This container has its own address, so the port cannot clash.')];
       const own = item.field.dataset.tpOriginal === text;
       const current = nameField.value.trim().toLowerCase();
       const user = allocations.find(function (entry) {
@@ -3992,11 +4071,11 @@
       });
       if (user) {
         const taken = user.ports.find(inRange);
-        return [false, 'Port ' + taken + ' is already used by the container "' + user.name + '".'];
+        return [false, t('Port {0} is already used by the container "{1}".', taken, user.name)];
       }
       const program = !own && listening.find(function (entry) { return inRange(entry.port) && entry.proto === item.proto; });
-      if (program) return [false, 'Port ' + program.port + ' is in use on the server' + (program.process ? ' by ' + program.process : '') + '.'];
-      return [true, (first === last ? 'Port ' + first + ' is' : 'Ports ' + first + ' to ' + last + ' are') + ' free.'];
+      if (program) return [false, program.process ? t('Port {0} is in use on the server by {1}.', program.port, program.process) : t('Port {0} is in use on the server.', program.port)];
+      return [true, first === last ? t('Port {0} is free.', first) : t('Ports {0} to {1} are free.', first, last)];
     }
 
     /**
@@ -4084,6 +4163,14 @@
     // 25500-25599 as one chip). Ports that clash with this form's ports are marked red.
     const allocationBox = document.getElementById('dockerAllocations');
     let allocationFilter = '';
+    // The column the list is sorted by ('' keeps Unraid's order) and the direction (#46).
+    let allocationSort = { column: '', descending: false };
+    const allocationColumns = [
+      { key: 'name', label: t('Container') },
+      { key: 'network', label: t('Network') },
+      { key: 'ip', label: t('Address') },
+      { key: 'ports', label: t('Ports') },
+    ];
     const portRanges = function (ports) {
       const sorted = [...new Set(ports)].sort(function (a, b) { return a - b; });
       const ranges = [];
@@ -4100,7 +4187,57 @@
     };
 
     /**
+     * What a container is sorted by in a column: its name, its network, its address (an IPv4
+     * address as a number, so 10.0.0.9 comes before 10.0.0.10; anything else as text) or its
+     * lowest published port. Null when it has nothing there (no address, no ports).
+     */
+    function allocationSortValue(entry, column) {
+      if (column === 'network') {
+        return entry.network || null;
+      }
+      if (column === 'ip') {
+        const parts = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(entry.ip);
+        if (parts) {
+          return parts.slice(1).reduce(function (sum, part) { return sum * 256 + Number(part); }, 0);
+        }
+        return entry.ip || null;
+      }
+      if (column === 'ports') {
+        return entry.ports.length ? Math.min.apply(null, entry.ports) : null;
+      }
+      return entry.name;
+    }
+
+    /**
+     * Orders two containers by the chosen column and direction. Numbers come before text,
+     * containers with nothing in the column come last in both directions, and equal ones stay
+     * in name order.
+     */
+    function compareAllocations(first, second) {
+      const options = { numeric: true, sensitivity: 'base' };
+      const a = allocationSortValue(first, allocationSort.column);
+      const b = allocationSortValue(second, allocationSort.column);
+      let order = 0;
+      if (a === null || b === null) {
+        if (a !== b) {
+          return a === null ? 1 : -1;
+        }
+      } else if (typeof a === 'number' && typeof b === 'number') {
+        order = a - b;
+      } else if (typeof a !== typeof b) {
+        order = typeof a === 'number' ? -1 : 1;
+      } else {
+        order = a.localeCompare(b, undefined, options);
+      }
+      if (allocationSort.descending) {
+        order = -order;
+      }
+      return order || first.name.localeCompare(second.name, undefined, options);
+    }
+
+    /**
      * Shows the Docker settings' port allocations as a searchable list, under the original table.
+     * A click on a column heading sorts by it, the next click reverses the order (#46).
      */
     function renderAllocations() {
       if (!allocationBox || !allocations.length) return;
@@ -4110,8 +4247,8 @@
         const head = element('div', 'tp-alloc-head');
         const search = element('input', 'tp-alloc-search');
         search.type = 'search';
-        search.placeholder = 'Filter by container, network, address or port…';
-        search.setAttribute('aria-label', 'Filter docker allocations');
+        search.placeholder = t('Filter by container, network, address or port…');
+        search.setAttribute('aria-label', t('Filter docker allocations'));
         search.value = allocationFilter;
         search.addEventListener('input', function () {
           allocationFilter = search.value;
@@ -4119,11 +4256,31 @@
         });
         head.append(search, element('span', 'tp-alloc-count'));
         const columns = element('div', 'tp-alloc-row tp-alloc-columns');
-        ['Container', 'Network', 'Address', 'Ports'].forEach(function (label) { columns.append(element('span', '', label)); });
+        allocationColumns.forEach(function (column) {
+          const button = element('button', 'tp-alloc-sort', column.label);
+          button.type = 'button';
+          button.dataset.column = column.key;
+          button.title = t('Sort by this column');
+          button.addEventListener('click', function () {
+            allocationSort = { column: column.key, descending: allocationSort.column === column.key && !allocationSort.descending };
+            renderAllocations();
+          });
+          columns.append(button);
+        });
         view.append(head, columns, element('div', 'tp-alloc-list'));
         allocationBox.prepend(view);
       }
       allocationBox.querySelectorAll(':scope > dl').forEach(function (list) { list.hidden = true; });
+      view.querySelectorAll('.tp-alloc-sort').forEach(function (button) {
+        const active = button.dataset.column === allocationSort.column;
+        button.classList.toggle('tp-sort-up', active && !allocationSort.descending);
+        button.classList.toggle('tp-sort-down', active && allocationSort.descending);
+        if (!active) {
+          button.removeAttribute('aria-label');
+        } else {
+          button.setAttribute('aria-label', allocationSort.descending ? t('{0}, sorted descending', button.textContent) : t('{0}, sorted ascending', button.textContent));
+        }
+      });
 
       const current = nameField.value.trim().toLowerCase();
       const clashCheck = sharesHostAddress();
@@ -4132,7 +4289,7 @@
       const list = view.querySelector('.tp-alloc-list');
       list.replaceChildren();
       let shown = 0;
-      allocations.forEach(function (entry) {
+      (allocationSort.column ? allocations.slice().sort(compareAllocations) : allocations).forEach(function (entry) {
         const ranges = portRanges(entry.ports);
         const portText = ranges.map(function (range) { return range[0] === range[1] ? String(range[0]) : range[0] + '-' + range[1]; }).join(' ');
         const haystack = (entry.name + ' ' + entry.network + ' ' + entry.ip + ' ' + portText).toLowerCase();
@@ -4145,30 +4302,30 @@
         const self = entry.name.toLowerCase() === current || entry.name.toLowerCase() === originalName;
         const row = element('div', 'tp-alloc-row' + (self ? ' tp-alloc-self' : ''));
         const name = element('span', 'tp-alloc-name', entry.name);
-        if (self) name.append(element('span', 'tp-alloc-badge', 'This container'));
+        if (self) name.append(element('span', 'tp-alloc-badge', t('This container')));
         const kind = entry.network === 'bridge' ? 'bridge' : entry.network === 'host' ? 'host' : 'custom';
         const net = element('span', 'tp-alloc-net');
         net.append(element('span', 'tp-alloc-pill tp-net-' + kind, entry.network || '?'));
         const ports = element('span', 'tp-alloc-ports');
-        if (!ranges.length) ports.append(element('span', 'tp-alloc-none', entry.network === 'host' ? 'Host network: uses the ports it opens' : 'No published ports'));
+        if (!ranges.length) ports.append(element('span', 'tp-alloc-none', entry.network === 'host' ? t('Host network: uses the ports it opens') : t('No published ports')));
         ranges.forEach(function (range) {
           const chip = element('span', 'tp-alloc-port', range[0] === range[1] ? String(range[0]) : range[0] + '–' + range[1]);
           if (range[0] !== range[1]) {
             chip.classList.add('tp-alloc-range');
-            chip.title = (range[1] - range[0] + 1) + ' ports';
+            chip.title = t('{0} ports', range[1] - range[0] + 1);
           }
           const clash = clashCheck && !self && hostAddresses.has(entry.ip) && formRanges.some(function (own) { return own[0] <= range[1] && own[1] >= range[0]; });
           if (clash) {
             chip.classList.add('tp-alloc-clash');
-            chip.title = 'Also used in this container\'s settings';
+            chip.title = t('Also used in this container\'s settings');
           }
           ports.append(chip);
         });
         row.append(name, net, element('span', 'tp-alloc-ip', entry.ip || '—'), ports);
         list.append(row);
       });
-      if (!shown) list.append(element('p', 'tp-alloc-empty', 'No container matches this filter.'));
-      view.querySelector('.tp-alloc-count').textContent = (words.length ? shown + ' of ' : '') + allocations.length + ' containers';
+      if (!shown) list.append(element('p', 'tp-alloc-empty', t('No container matches this filter.')));
+      view.querySelector('.tp-alloc-count').textContent = words.length ? t('{0} of {1} containers', shown, allocations.length) : t('{0} containers', allocations.length);
     }
     if (allocationBox) new MutationObserver(function () {
       // Unraid fills the box (again) with its own list; the view is put back on top.
@@ -4211,9 +4368,9 @@
 
     const toolbar = element('div', 'tp-toolbar tp-vm-toolbar');
     const tools = element('div', 'tp-tools');
-    const newGroupButton = element('button', 'tp-tab', '+ Group');
+    const newGroupButton = element('button', 'tp-tab', t('+ Group'));
     newGroupButton.type = 'button';
-    newGroupButton.title = 'Create a group of VMs';
+    newGroupButton.title = t('Create a group of VMs');
     newGroupButton.setAttribute('aria-selected', 'true');
     newGroupButton.addEventListener('click', function () {
       store.create().then(function (group) { if (group) store.save(); });
@@ -4254,9 +4411,9 @@
     // the pill beside it spins too (enhance.css); the pill also says what is happening
     // ("stopping") until the list is loaded again.
     const BUSY = {
-      'domain-start': 'starting', 'domain-start-console': 'starting', 'domain-stop': 'stopping', 'domain-destroy': 'stopping',
-      'domain-restart': 'restarting', 'domain-pause': 'pausing', 'domain-resume': 'resuming', 'domain-pmwakeup': 'resuming',
-      'domain-pmsuspend': 'suspending',
+      'domain-start': t('starting'), 'domain-start-console': t('starting'), 'domain-stop': t('stopping'), 'domain-destroy': t('stopping'),
+      'domain-restart': t('restarting'), 'domain-pause': t('pausing'), 'domain-resume': t('resuming'), 'domain-pmwakeup': t('resuming'),
+      'domain-pmsuspend': t('suspending'),
     };
     ['ajaxVMDispatch', 'ajaxVMDispatchconsole', 'ajaxVMDispatchconsoleRV'].forEach(function (name) {
       const dispatch = window[name];
@@ -4316,14 +4473,14 @@
         };
       };
       const actions = element('div', 'tp-actions');
-      if (item.paused) actions.append(iconButton('play', 'Resume ' + item.name, dispatch('domain-resume'), 'tp-primary'));
-      else if (item.running) actions.append(iconButton('refresh', 'Restart ' + item.name, dispatch('domain-restart')), iconButton('stop', 'Stop ' + item.name, dispatch('domain-stop'), 'tp-danger'));
-      else actions.append(iconButton('play', 'Start ' + item.name, dispatch('domain-start'), 'tp-primary'));
-      actions.append(iconButton('folder-o', 'Group for ' + item.name, function (event) {
+      if (item.paused) actions.append(iconButton('play', t('Resume {0}', item.name), dispatch('domain-resume'), 'tp-primary'));
+      else if (item.running) actions.append(iconButton('refresh', t('Restart {0}', item.name), dispatch('domain-restart')), iconButton('stop', t('Stop {0}', item.name), dispatch('domain-stop'), 'tp-danger'));
+      else actions.append(iconButton('play', t('Start {0}', item.name), dispatch('domain-start'), 'tp-primary'));
+      actions.append(iconButton('folder-o', t('Group for {0}', item.name), function (event) {
         event.stopPropagation();
         store.openMenu(event.currentTarget, item.name);
       }));
-      actions.append(iconButton('ellipsis-h', 'More actions for ' + item.name, function (event) {
+      actions.append(iconButton('ellipsis-h', t('More actions for {0}', item.name), function (event) {
         event.stopPropagation();
         if (item.trigger) openMenuFrom(item.trigger, event.currentTarget);
       }));
@@ -4367,7 +4524,7 @@
       });
       if (sections.length) {
         const rest = items.filter(function (item) { return !store.of(item.name); });
-        if (rest.length) sections.push({ key: UNGROUPED, group: null, title: 'Ungrouped', items: rest });
+        if (rest.length) sections.push({ key: UNGROUPED, group: null, title: t('Ungrouped'), items: rest });
       }
       const wanted = new Set(sections.map(function (section) { return section.key; }));
       headers.forEach(function (row, key) {
@@ -4440,7 +4597,7 @@
         if (!details || !cell) return;
         row.dataset.tpExpand = '1';
         const nameLink = cell.querySelector('.inner > a');
-        const name = nameLink ? nameLink.textContent.trim() : 'this VM';
+        const name = nameLink ? nameLink.textContent.trim() : t('this VM');
         const button = element('button', 'tp-vm-expand');
         button.type = 'button';
         button.setAttribute('aria-controls', id);
@@ -4463,7 +4620,7 @@
           button.classList.toggle('tp-open', open);
           row.classList.toggle('tp-vm-open', open);
           button.setAttribute('aria-expanded', open ? 'true' : 'false');
-          button.title = (open ? 'Hide details of ' : 'Show disks, interfaces and snapshots of ') + name;
+          button.title = open ? t('Hide details of {0}', name) : t('Show disks, interfaces and snapshots of {0}', name);
           button.setAttribute('aria-label', button.title);
         };
         new MutationObserver(sync).observe(details, { attributes: true, attributeFilter: ['style'] });
@@ -4504,12 +4661,12 @@
         const headRow = element('tr');
         heading = element('th');
         heading.colSpan = 6;
-        heading.innerHTML = '<i class="fa fa-clone"></i> <b>Snapshots</b>';
+        heading.innerHTML = '<i class="fa fa-clone"></i> <b>' + escapeHtml(t('Snapshots')) + '</b>';
         headRow.append(heading);
         head.append(headRow);
         const body = element('tbody', 'child tp-snap-added');
         const emptyRow = element('tr');
-        const emptyCell = element('td', 'tp-snap-empty', 'No snapshots yet.');
+        const emptyCell = element('td', 'tp-snap-empty', t('No snapshots yet.'));
         emptyCell.colSpan = 6;
         emptyRow.append(emptyCell);
         body.append(emptyRow);
@@ -4517,7 +4674,7 @@
       }
       const create = element('button', 'tp-snap-create');
       create.type = 'button';
-      create.append(element('i', 'fa fa-plus'), document.createTextNode(' Create snapshot'));
+      create.append(element('i', 'fa fa-plus'), document.createTextNode(' ' + t('Create snapshot')));
       create.addEventListener('click', function (event) {
         event.preventDefault();
         event.stopPropagation();
@@ -4534,12 +4691,12 @@
         const busy = function () { if (window.jQuery) window.jQuery('#vm-' + uuid).find('i').removeClass('fa-play fa-square fa-pause').addClass('fa-refresh fa-spin'); };
         const actions = element('span', 'tp-snap-actions');
         actions.append(
-          small('fast-backward', 'Revert ' + name + ' to snapshot ' + snapshot, function () { window.selectsnapshot(uuid, name, snapshot, 'revert', true, state, method); }),
-          small('trash', 'Remove snapshot ' + snapshot, function () { busy(); window.selectsnapshot(uuid, name, snapshot, 'remove', true); }, 'tp-snap-danger'),
+          small('fast-backward', t('Revert {0} to snapshot {1}', name, snapshot), function () { window.selectsnapshot(uuid, name, snapshot, 'revert', true, state, method); }),
+          small('trash', t('Remove snapshot {0}', snapshot), function () { busy(); window.selectsnapshot(uuid, name, snapshot, 'remove', true); }, 'tp-snap-danger'),
           /**
            * Block commit / pull and the rest stay in Unraid's menu, opened here as well.
            */
-          small('ellipsis-h', 'More actions for snapshot ' + snapshot, function (event) {
+          small('ellipsis-h', t('More actions for snapshot {0}', snapshot), function (event) {
             span.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: event.clientX, clientY: event.clientY }));
           })
         );
@@ -4594,8 +4751,8 @@
               // Unraid shows "*" for a disk in standby.
               temp.classList.add('tp-temp');
               temp.dataset.level = 'idle';
-              temp.title = 'Spun down';
-              wrap(temp, 'Standby');
+              temp.title = t('Spun down');
+              wrap(temp, t('Standby'));
             }
           }
           const errors = errorsAt >= 0 && cellAt(row, errorsAt);
@@ -4738,13 +4895,13 @@
     }
 
     const KINDS = [
-      ['running', 'Operation in progress', 'tachometer', '#pauseButton, #cancelButton'],
-      ['array', 'Array', 'hdd-o', '#stop-button, [name="cmdStart"], #cmdStart, [name="startMode"], [name="cmdStop"]'],
-      ['parity', 'Parity check', 'shield', '[name="cmdCheck"], [name^="cmdCheck"], [name="cmdNoCheck"], [name="optionCorrect"]'],
-      ['history', 'Last check', 'history', 'input[onclick*="parityHistory"]'],
-      ['disks', 'Disks', 'refresh', '#spinup-button, #spindown-button'],
-      ['mover', 'Mover', 'exchange', '#mover-button'],
-      ['power', 'Power', 'power-off', '[name="reboot"], [name="shutdown"]'],
+      ['running', t('Operation in progress'), 'tachometer', '#pauseButton, #cancelButton'],
+      ['array', t('Array'), 'hdd-o', '#stop-button, [name="cmdStart"], #cmdStart, [name="startMode"], [name="cmdStop"]'],
+      ['parity', t('Parity check'), 'shield', '[name="cmdCheck"], [name^="cmdCheck"], [name="cmdNoCheck"], [name="optionCorrect"]'],
+      ['history', t('Last check'), 'history', 'input[onclick*="parityHistory"]'],
+      ['disks', t('Disks'), 'refresh', '#spinup-button, #spindown-button'],
+      ['mover', t('Mover'), 'exchange', '#mover-button'],
+      ['power', t('Power'), 'power-off', '[name="reboot"], [name="shutdown"]'],
     ];
     const DANGER = /^(stop|reboot|shutdown|cancel)$/i;
     const PRIMARY = /^(start|check|move|resume)$/i;
@@ -4772,11 +4929,11 @@
         return;
       }
       let kind = KINDS.find(function (entry) { return row.querySelector(entry[3]); });
-      if (!kind && row.id === 'clearstats') kind = ['stats', 'Statistics', 'eraser'];
+      if (!kind && row.id === 'clearstats') kind = ['stats', t('Statistics'), 'eraser'];
       if (!kind) {
         const strong = row.querySelector('td:last-child strong, td:last-child b');
         const button = row.querySelector('input[type="button"], input[type="submit"], button');
-        kind = row.querySelector('.tp-op-stats') ? ['running', 'Progress', 'tachometer'] : ['other', (strong && strong.textContent.trim()) || (button && button.value) || 'Action', 'cog'];
+        kind = row.querySelector('.tp-op-stats') ? ['running', t('Progress'), 'tachometer'] : ['other', (strong && strong.textContent.trim()) || (button && button.value) || t('Action'), 'cog'];
       }
       kind = kind.slice();
       if (kind[0] === 'running') {
@@ -4784,7 +4941,7 @@
         const first = cells[0] ? cells[0].textContent.trim().replace(/\s+in progress\.?$/i, '') : '';
         if (first) kind[1] = first;
       }
-      if (kind[0] === 'history' && /current operation/i.test(row.textContent)) kind[1] = 'History';
+      if (kind[0] === 'history' && /current operation/i.test(row.textContent)) kind[1] = t('History');
       row.classList.add('tp-op', 'tp-op-' + kind[0]);
       const roles = cells.length >= 3 ? ['state', 'actions', 'desc'] : ['actions', 'desc'];
       cells.forEach(function (cell, index) {
@@ -4846,12 +5003,12 @@
       if (title) {
         title.classList.add('tp-users-title');
         const left = title.querySelector('.left') || title;
-        const label = admin ? 'Administrators' : 'Share users';
+        const label = admin ? t('Administrators') : t('Share users');
         const icon = left.querySelector('i');
         left.replaceChildren();
         if (icon) left.append(icon);
         left.append(document.createTextNode(label), element('span', 'tp-users-count', String(items.length)));
-        title.title = admin ? 'Can log in to the console and this web interface' : 'Can reach the shares they are given access to';
+        title.title = admin ? t('Can log in to the console and this web interface') : t('Can reach the shares they are given access to');
       }
       items.forEach(function (item) {
         const link = item.querySelector('a');
@@ -4873,13 +5030,13 @@
         }
         const text = element('span', 'tp-user-text');
         const top = element('span', 'tp-user-top');
-        top.append(element('strong', 'tp-user-name', name), element('span', 'tp-user-role' + (admin ? ' tp-admin' : ''), admin ? 'Administrator' : 'Share access'));
-        text.append(top, element('span', 'tp-user-desc', description || (admin ? 'Console and web interface login' : 'No description')));
+        top.append(element('strong', 'tp-user-name', name), element('span', 'tp-user-role' + (admin ? ' tp-admin' : ''), admin ? t('Administrator') : t('Share access')));
+        text.append(top, element('span', 'tp-user-desc', description || (admin ? t('Console and web interface login') : t('No description'))));
         if (!description) text.lastChild.classList.add('tp-user-desc-empty');
         const go = element('span', 'tp-user-go');
         go.append(element('i', 'fa fa-chevron-right'));
         link.className = 'tp-user-card';
-        link.title = 'Edit ' + name;
+        link.title = t('Edit {0}', name);
         link.replaceChildren(avatar, text, go);
         item.classList.add('tp-user');
         people.push({ item: item, text: (name + ' ' + description).toLowerCase(), admin: admin });
@@ -4887,17 +5044,17 @@
       if (!admin && form) {
         const add = element('button', 'tp-user-add');
         add.type = 'button';
-        add.append(element('span', 'tp-user-add-icon', '+'), element('span', '', 'Add user'));
+        add.append(element('span', 'tp-user-add-icon', '+'), element('span', '', t('Add user')));
         add.addEventListener('click', addUser);
         group.append(add);
       }
     });
 
     const heading = box.querySelector('.tp-heading');
-    const strip = summaryStrip('tp-users-summary', 'Users overview', [
-      { label: 'Accounts', value: people.length, detail: 'in total' },
-      { label: 'Administrators', value: people.filter(function (person) { return person.admin; }).length, detail: 'web interface' },
-      { label: 'Share users', value: people.filter(function (person) { return !person.admin; }).length, detail: 'share access', tone: 'good' },
+    const strip = summaryStrip('tp-users-summary', t('Users overview'), [
+      { label: t('Accounts'), value: people.length, detail: t('in total') },
+      { label: t('Administrators'), value: people.filter(function (person) { return person.admin; }).length, detail: t('web interface') },
+      { label: t('Share users'), value: people.filter(function (person) { return !person.admin; }).length, detail: t('share access'), tone: 'good' },
     ]);
     if (heading) heading.after(strip);
 
@@ -4905,15 +5062,15 @@
       const tools = element('div', 'tp-users-tools');
       const search = element('input', 'tp-panel-search-input tp-users-search');
       search.type = 'search';
-      search.placeholder = 'Search users…';
-      search.setAttribute('aria-label', 'Search users');
+      search.placeholder = t('Search users…');
+      search.setAttribute('aria-label', t('Search users'));
       const wrap = element('div', 'tp-panel-search');
       wrap.append(search);
       tools.append(wrap);
       if (form) {
         const add = element('button', 'tp-users-add');
         add.type = 'button';
-        add.append(element('i', 'fa fa-user-plus'), document.createTextNode(' Add user'));
+        add.append(element('i', 'fa fa-user-plus'), document.createTextNode(' ' + t('Add user')));
         add.addEventListener('click', addUser);
         tools.append(add);
       }
@@ -4966,7 +5123,7 @@
       const before = cell.innerHTML;
       const id = cell.id.replace(/^sid-/, '');
       active++;
-      cell.innerHTML = "<span style='color:#267CA8'><i class='fa fa-refresh fa-spin fa-fw'></i>&nbsp;checking...</span>";
+      cell.innerHTML = "<span style='color:#267CA8'><i class='fa fa-refresh fa-spin fa-fw'></i>&nbsp;" + escapeHtml(t('checking...')) + "</span>";
       const body = new URLSearchParams({ plugin: plg, csrf_token: window.csrf_token || '' });
       fetch(PLUGIN_BASE + '/include/plugin-recheck.php', { method: 'POST', credentials: 'same-origin', body: body })
         .then(function (response) { return response.json(); })

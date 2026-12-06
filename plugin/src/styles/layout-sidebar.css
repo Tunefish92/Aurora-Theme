@@ -434,7 +434,7 @@
             letter-spacing: 0.11em;
             text-transform: uppercase;
             opacity: 0.75;
-            content: "Quick actions";
+            content: var(--tp-t-quick-actions, "Quick actions");
         }
 
         /* Array usage indicator (Display Settings; the theme's widget when page enhancements are

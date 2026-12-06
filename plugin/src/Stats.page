@@ -21,4 +21,10 @@ foreach (($disks ?? []) as $auroraDisk) {
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Aurora-Theme/styles/enhance.css') ?>">
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Aurora-Theme/styles/stats.css') ?>">
 <div id="tft-stats" data-endpoint="/plugins/Aurora-Theme/include/stats.php" data-disks="<?= htmlspecialchars(json_encode($auroraStatsDisks), ENT_QUOTES) ?>"></div>
+<?php
+// The page's texts in Unraid's language (#44); AuroraTheme.page prints these too, but not when
+// the theme is switched off with ?aurora=off.
+require_once '/usr/local/emhttp/plugins/Aurora-Theme/include/Lang.php';
+echo aurora_lang_scripts();
+?>
 <script src="<?php autov('/plugins/Aurora-Theme/scripts/stats.js') ?>"></script>

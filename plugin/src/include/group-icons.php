@@ -45,11 +45,11 @@ if ($action === 'upload') {
     $data = (string) ($_POST['data'] ?? '');
     // Base64 makes 4 characters of 3 bytes.
     if (strlen($data) > intdiv(AURORA_GROUP_ICON_MAX_BYTES + 2, 3) * 4) {
-        aurora_group_icon_answer(['error' => 'The image is larger than 1 MB.'], 400);
+        aurora_group_icon_answer(['error' => aurora_t('The image is larger than 1 MB.')], 400);
     }
     $bytes = base64_decode($data, true);
     if (!is_string($bytes) || $bytes === '') {
-        aurora_group_icon_answer(['error' => 'No image was received.'], 400);
+        aurora_group_icon_answer(['error' => aurora_t('No image was received.')], 400);
     }
 } elseif ($action === 'fetch') {
     [$bytes, $error] = aurora_group_icon_download(trim((string) ($_POST['url'] ?? '')));
@@ -57,7 +57,7 @@ if ($action === 'upload') {
         aurora_group_icon_answer(['error' => $error], 400);
     }
 } else {
-    aurora_group_icon_answer(['error' => 'Unknown action.'], 400);
+    aurora_group_icon_answer(['error' => aurora_t('Unknown action.')], 400);
 }
 
 [$icon, $error] = aurora_group_icon_store($bytes);

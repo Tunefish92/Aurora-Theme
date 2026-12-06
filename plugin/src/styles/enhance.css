@@ -456,7 +456,7 @@ tr.tp-busy .tp-pill:before {
     color: var(--tp-muted, var(--alt-text-color));
     font: 500 1.3rem var(--tp-font-heading, inherit);
     text-align: center;
-    content: "Loading apps…";
+    content: var(--tp-t-loading-apps, "Loading apps…");
     pointer-events: none;
 }
 
@@ -2455,7 +2455,7 @@ tbody.tp-gpu [data-tp-idle]::after {
     color: var(--tp-muted, var(--alt-text-color));
     font-size: 1.3rem;
     font-weight: 500;
-    content: "idle";
+    content: var(--tp-t-idle, "idle");
 }
 
 /* Active apps: only while one is using the GPU (the plugin adds its icon then). */
@@ -2488,7 +2488,7 @@ table.dashboard tbody.tp-gpu > tr[class*="gpu-active-apps"] > td::before {
     font: 600 1rem var(--tp-font-heading, inherit);
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    content: "Apps using the GPU";
+    content: var(--tp-t-gpu-apps, "Apps using the GPU");
 }
 
 table.dashboard tbody.tp-gpu > tr[class*="gpu-active-apps"] > td > span.gpu-img-span {
@@ -4076,6 +4076,64 @@ body .tp-select-panel[popover] .tp-select-group {
     background-color: var(--tp-subtle, transparent);
 }
 
+/* The column headings sort the list (#46): plain text buttons with an arrow on the sorted one. */
+#dockerAllocations .tp-alloc-columns button.tp-alloc-sort {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 0.6rem;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0.3rem 0;
+    border: 0;
+    border-radius: 6px;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    line-height: 1.4;
+    text-transform: inherit;
+    background: none;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+#dockerAllocations .tp-alloc-columns button.tp-alloc-sort:is(:hover, :focus-visible, .tp-sort-up, .tp-sort-down) {
+    color: var(--tp-text, var(--text-color));
+    background: none;
+    box-shadow: none;
+}
+
+#dockerAllocations .tp-alloc-columns button.tp-alloc-sort:focus-visible {
+    outline: 2px solid var(--tp-primary, var(--brand-orange));
+    outline-offset: 3px;
+}
+
+/* The arrow: hidden, faint under the pointer, in the accent colour on the sorted column. */
+.tp-alloc-sort::after {
+    content: "";
+    flex: none;
+    width: 0;
+    height: 0;
+    border: 0.4rem solid transparent;
+    border-top-width: 0;
+    border-bottom: 0.55rem solid currentColor;
+    opacity: 0;
+}
+
+.tp-alloc-sort:is(:hover, :focus-visible)::after {
+    opacity: 0.45;
+}
+
+.tp-alloc-sort:is(.tp-sort-up, .tp-sort-down)::after {
+    border-bottom-color: var(--tp-primary, var(--brand-orange));
+    opacity: 1;
+}
+
+.tp-alloc-sort.tp-sort-down::after {
+    rotate: 180deg;
+}
+
 .tp-alloc-name {
     display: flex;
     flex-wrap: wrap;
@@ -4173,8 +4231,11 @@ body .tp-select-panel[popover] .tp-select-group {
         gap: 0.6rem 1rem;
     }
 
+    /* No columns here: the headings become a row of sort buttons above the cards. */
     .tp-alloc-row.tp-alloc-columns {
-        display: none;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem 1.6rem;
     }
 
     .tp-alloc-ip {

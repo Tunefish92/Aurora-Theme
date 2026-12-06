@@ -5,6 +5,10 @@ Tag="paint-brush"
 ---
 <?php
 $aurora = parse_plugin_cfg('Aurora-Theme');
+// The page's texts carry Unraid's translation marks; the theme's own translations are added
+// to Unraid's for that (include/Lang.php).
+require_once '/usr/local/emhttp/plugins/Aurora-Theme/include/Lang.php';
+aurora_lang_unraid();
 ?>
 <form markdown="1" method="POST" action="/update.php" target="progressFrame">
 <input type="hidden" name="#file" value="Aurora-Theme/Aurora-Theme.cfg">
@@ -15,16 +19,12 @@ _(Colours and fonts)_:
   <?=mk_option($aurora['theme'], "no", _("Disabled"))?>
   </select>
 
-> Applies the theme palette, fonts, buttons, tables and dialogs. It follows the Dynamix colour theme
-> chosen in Display Settings: **Black** gives the dark palette, **White** the light one. Other Dynamix
-> themes are left as they are.
+> _(Applies the theme palette, fonts, buttons, tables and dialogs. It follows the Dynamix colour theme chosen in Display Settings: **Black** gives the dark palette, **White** the light one. Other Dynamix themes are left as they are.)_
 
 _(Accent colour)_:
 : <span class="tft-accent"><input type="color" id="tft-accent-pick" aria-label="_(Pick the accent colour)_" value="<?= htmlspecialchars(preg_match('/^#[0-9a-fA-F]{6}$/', $aurora['accent'] ?? '') ? $aurora['accent'] : '#4f8bff') ?>"><input type="text" name="accent" id="tft-accent" maxlength="7" placeholder="_(Theme blue)_" pattern="#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})" title="_(Colour code such as #4f8bff; empty for the theme's blue)_" value="<?= htmlspecialchars($aurora['accent'] ?? '') ?>"><input type="button" value="_(Default)_" onclick="auroraAccent('')"></span>
 
-> The colour of highlights: the active menu entry, buttons, links, switches and bars. Pick one or
-> type its code (such as `#e11d48`); **Default** goes back to the theme's blue. Lighter shades and
-> the text on buttons are worked out from it. The login page uses it too.
+> _(The colour of highlights: the active menu entry, buttons, links, switches and bars. Pick one or type its code (such as `#e11d48`); **Default** goes back to the theme's blue. Lighter shades and the text on buttons are worked out from it. The login page uses it too.)_
 
 <script>
 /**
@@ -51,9 +51,7 @@ _(Fonts)_:
   <?=mk_option($aurora['font'] ?? 'aurora', "unraid", _("Unraid default: Clear Sans"))?>
   </select>
 
-> **Aurora** uses Inter for text and Space Grotesk for headings, bundled with the plugin. **Unraid
-> default** keeps Unraid's own fonts, Clear Sans for text and headings and Bitstream for code, with
-> everything else of the theme. The login page always uses the Aurora fonts.
+> _(**Aurora** uses Inter for text and Space Grotesk for headings, bundled with the plugin. **Unraid default** keeps Unraid's own fonts, Clear Sans for text and headings and Bitstream for code, with everything else of the theme. The login page always uses the Aurora fonts.)_
 
 _(Navigation layout)_:
 : <select name="layout">
@@ -61,8 +59,7 @@ _(Navigation layout)_:
   <?=mk_option($aurora['layout'], "sidebar", _("Sidebar on the left"))?>
   </select>
 
-> Moves the main menu into a sidebar on screens at least 1024 pixels wide. Needs a top-navigation
-> Dynamix theme (Black or White).
+> _(Moves the main menu into a sidebar on screens at least 1024 pixels wide. Needs a top-navigation Dynamix theme (Black or White).)_
 
 _(Page enhancements)_:
 : <select name="enhance">
@@ -70,7 +67,7 @@ _(Page enhancements)_:
   <?=mk_option($aurora['enhance'], "no", _("Disabled"))?>
   </select>
 
-> Adds elements Unraid does not have, such as the summary strip above the Docker container list.
+> _(Adds elements Unraid does not have, such as the summary strip above the Docker container list.)_
 
 _(Stats page)_:
 : <select name="stats">
@@ -78,9 +75,7 @@ _(Stats page)_:
   <?=mk_option($aurora['stats'], "no", _("Disabled"))?>
   </select>
 
-> Adds a Stats tab with processor, memory, network and disk charts, and records one measurement
-> per minute for it. It replaces the Dynamix System Statistics plugin; remove that plugin first,
-> because both use the name "Stats" for their tab.
+> _(Adds a Stats tab with processor, memory, network and disk charts, and records one measurement per minute for it. It replaces the Dynamix System Statistics plugin; remove that plugin first, because both use the name "Stats" for their tab.)_
 
 _(Update channel)_:
 : <select name="channel">
@@ -88,10 +83,7 @@ _(Update channel)_:
   <?=mk_option($aurora['channel'] ?? 'stable', "dev", _("Dev builds (testing)"))?>
   </select>
 
-> "Dev builds" also installs the test versions published between releases, so you get fixes and
-> new features earlier, together with their rough edges. While a dev build is installed, a "Dev"
-> badge in the top bar says so. To go back, choose "Stable releases", apply, and use "Install
-> stable" below (or wait for the next stable release, which replaces the dev build).
+> _("Dev builds" also installs the test versions published between releases, so you get fixes and new features earlier, together with their rough edges. While a dev build is installed, a "Dev" badge in the top bar says so. To go back, choose "Stable releases", apply, and use "Install stable" below (or wait for the next stable release, which replaces the dev build).)_
 
 _(Automatic updates)_:
 : <input type="hidden" name="autoupdate" value="no"><label class="tft-check tft-check-inline"><input type="checkbox" name="autoupdate" value="yes"<?= ($aurora['autoupdate'] ?? 'yes') === 'yes' ? ' checked' : '' ?>> _(Install new versions automatically)_</label>
@@ -107,9 +99,7 @@ _(Check and install)_:
 <?php for ($auroraMinutes = 0; $auroraMinutes < 1440; $auroraMinutes += 30) { $auroraTime = sprintf('%02d:%02d', intdiv($auroraMinutes, 60), $auroraMinutes % 60); echo mk_option($aurora['autoupdate_time'] ?? '03:00', $auroraTime, $auroraTime); } ?>
   </select></span>
 
-> When the plugin looks for a newer release on GitHub and installs it: once a week (the default)
-> or a day at the chosen time (the server's time), or every hour. The next page you open after
-> an update shows what changed; every check is noted in the system log.
+> _(When the plugin looks for a newer release on GitHub and installs it: once a week (the default) or a day at the chosen time (the server's time), or every hour. The next page you open after an update shows what changed; every check is noted in the system log.)_
 
 _(Update notifications)_:
 : <select name="autoupdate_notify">
@@ -118,9 +108,7 @@ _(Update notifications)_:
   <?=mk_option($aurora['autoupdate_notify'] ?? 'all', "none", _("None"))?>
   </select>
 
-> Which automatic updates show an Unraid notification: each installed update and each one that
-> failed (the default), only the failed ones, or none. The "Aurora Theme updated" window on the
-> next page is shown either way.
+> _(Which automatic updates show an Unraid notification: each installed update and each one that failed (the default), only the failed ones, or none. The "Aurora Theme updated" window on the next page is shown either way.)_
 
 <input type="hidden" name="#command" value="/plugins/Aurora-Theme/scripts/schedule.php">
 <script>
@@ -157,25 +145,39 @@ $auroraRepo = '@@GITHUB_REPO@@';
 <div class="tft-update-card tft-state-current">
 <div class="tft-update-icon"><i class="fa fa-github" id="tft-update-icon"></i></div>
 <div class="tft-update-text">
-<strong id="tft-update-title">Version <?= htmlspecialchars($auroraInstalled ?: 'unknown') ?><?= aurora_is_dev($auroraInstalled) ? ' <span class="tft-dev-chip">Dev build</span>' : '' ?></strong>
-<span id="tft-update-message">Updates come from the plugin's releases on GitHub. Use "Check for updates" to look for a newer one now.</span>
+<strong id="tft-update-title"><?= aurora_te('Version {0}', $auroraInstalled ?: aurora_t('unknown')) ?><?= aurora_is_dev($auroraInstalled) ? ' <span class="tft-dev-chip">' . aurora_te('Dev build') . '</span>' : '' ?></strong>
+<span id="tft-update-message"><?= aurora_te('Updates come from the plugin\'s releases on GitHub. Use "Check for updates" to look for a newer one now.') ?></span>
 <span class="tft-auto-status<?= ($auroraAuto['result'] ?? '') === 'failed' ? ' tft-auto-failed' : '' ?>"><i class="fa <?= $auroraAutoOn ? 'fa-refresh' : 'fa-pause-circle' ?>"></i> <?php
 if (!$auroraAutoOn) {
-    echo 'Automatic updates are off.';
+    echo aurora_te('Automatic updates are off.');
 } else {
-    echo 'Automatic updates on, ' . htmlspecialchars(aurora_update_schedule()['text']) . '.';
-    if (!empty($auroraAuto['time'])) echo ' Last check ' . htmlspecialchars(date('j M, H:i', (int) $auroraAuto['time'])) . ': ' . htmlspecialchars((string) $auroraAuto['message']);
+    echo aurora_te('Automatic updates on, {0}.', aurora_update_schedule()['text']);
+    if (!empty($auroraAuto['time'])) echo ' ' . aurora_te('Last check {0}: {1}', date('j M, H:i', (int) $auroraAuto['time']), (string) $auroraAuto['message']);
 }
 ?></span>
-<a class="tft-link" href="https://github.com/<?= htmlspecialchars($auroraRepo) ?>/releases" target="_blank" rel="noopener noreferrer"><i class="fa fa-external-link"></i> Release notes on GitHub</a>
+<a class="tft-link" href="https://github.com/<?= htmlspecialchars($auroraRepo) ?>/releases" target="_blank" rel="noopener noreferrer"><i class="fa fa-external-link"></i> <?= aurora_te('Release notes on GitHub') ?></a>
 </div>
 <div class="tft-update-actions">
-<button type="button" class="tft-button" id="tft-check-button" onclick="auroraCheck(this)"><i class="fa fa-search"></i> Check for updates</button>
-<button type="button" class="tft-button tft-button-primary" id="tft-update-button" onclick="auroraUpdate(this)"<?= $auroraAutoNewer ? '' : ' hidden' ?>><i class="fa fa-download"></i> Update now</button>
+<button type="button" class="tft-button" id="tft-check-button" onclick="auroraCheck(this)"><i class="fa fa-search"></i> <?= aurora_te('Check for updates') ?></button>
+<button type="button" class="tft-button tft-button-primary" id="tft-update-button" onclick="auroraUpdate(this)"<?= $auroraAutoNewer ? '' : ' hidden' ?>><i class="fa fa-download"></i> <?= aurora_te('Update now') ?></button>
 </div>
 </div>
 <p class="tft-source-problem" id="tft-update-note" role="status"></p>
 <script>
+// The texts of this page's scripts, in Unraid's language.
+var auroraText = <?= json_encode([
+    'checking' => aurora_te('Checking…'),
+    'starting' => aurora_te('Starting…'),
+    'checkFailed' => aurora_t('The check did not work.'),
+    'stableAvailable' => aurora_t('Stable release available'),
+    'updateAvailable' => aurora_t('Update available'),
+    'installStable' => aurora_t('Install stable {0}'),
+    'updateTo' => aurora_t('Update to {0}'),
+    'upToDate' => aurora_t('Up to date'),
+    'checkFailedTitle' => aurora_t('Check failed'),
+    'updateTitle' => aurora_t('Update Aurora Theme'),
+    'cannotStart' => aurora_t('The update could not start right now; the plugin manager may still be busy (for example with the automatic update). Please try again in a moment.'),
+], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
 /**
  * "Check for updates": asks the server for the newest GitHub release and shows the answer in
  * the card; the update button appears when there is something newer.
@@ -196,26 +198,27 @@ function auroraCheck(button) {
     message.textContent = text;
   };
   button.disabled = true;
-  button.innerHTML = '<i class="fa fa-refresh fa-spin"></i> Checking…';
+  button.innerHTML = '<i class="fa fa-refresh fa-spin"></i> ' + auroraText.checking;
   note.textContent = '';
   fetch('/plugins/Aurora-Theme/include/check-update.php', { method: 'POST', credentials: 'same-origin', body: new URLSearchParams({ csrf_token: window.csrf_token || '' }) })
     .then(function (response) { return response.json().then(function (data) { return { ok: response.ok, data: data }; }); })
     .then(function (result) {
       var data = result.data || {};
-      if (!result.ok) throw new Error(data.error || 'The check did not work.');
+      if (!result.ok) throw new Error(data.error || auroraText.checkFailed);
       if (data.newer || data.switch) {
-        show('available', 'fa-arrow-circle-down', data.switch ? 'Stable release available' : 'Update available', data.message);
+        show('available', 'fa-arrow-circle-down', data.switch ? auroraText.stableAvailable : auroraText.updateAvailable, data.message);
         update.hidden = false;
-        update.innerHTML = '<i class="fa fa-download"></i> ' + (data.switch ? 'Install stable ' : 'Update to ') + data.available;
+        update.innerHTML = '<i class="fa fa-download"></i> ';
+        update.append((data.switch ? auroraText.installStable : auroraText.updateTo).replace('{0}', data.available));
         update.dataset.plg = data.plg || '';
         update.dataset.forced = data.switch ? '1' : '';
       } else {
-        show('current', 'fa-check-circle', 'Up to date', data.message);
+        show('current', 'fa-check-circle', auroraText.upToDate, data.message);
         update.hidden = true;
       }
     })
     .catch(function (error) {
-      show('missing', 'fa-question-circle', 'Check failed', error.message);
+      show('missing', 'fa-question-circle', auroraText.checkFailedTitle, error.message);
     })
     .finally(function () {
       button.disabled = false;
@@ -235,7 +238,7 @@ function auroraUpdate(button) {
     if (button.disabled) return;
     button.disabled = true;
     button.dataset.label = button.innerHTML;
-    button.innerHTML = '<i class="fa fa-refresh fa-spin"></i> Starting…';
+    button.innerHTML = '<i class="fa fa-refresh fa-spin"></i> ' + auroraText.starting;
   }
   var latest = <?= json_encode(AURORA_RELEASE_PLG) ?>;
   if (button && button.dataset.plg) {
@@ -252,7 +255,7 @@ function auroraUpdate(button) {
  * "forced": back from a dev build to the stable release, which Unraid otherwise refuses as older.
  */
 function auroraInstall(button, plg, forced) {
-  openPlugin('plugin install ' + plg + (forced ? ' forced' : ''), 'Update Aurora Theme', '', 'refresh');
+  openPlugin('plugin install ' + plg + (forced ? ' forced' : ''), auroraText.updateTitle, '', 'refresh');
   if (!button) return;
   var waited = 0;
   var watch = setInterval(function () {
@@ -267,7 +270,7 @@ function auroraInstall(button, plg, forced) {
       button.disabled = false;
       button.innerHTML = button.dataset.label;
       var note = document.getElementById('tft-update-note');
-      if (note) note.textContent = 'The update could not start right now; the plugin manager may still be busy (for example with the automatic update). Please try again in a moment.';
+      if (note) note.textContent = auroraText.cannotStart;
     }
   }, 250);
 }
@@ -275,14 +278,14 @@ function auroraInstall(button, plg, forced) {
 
 <div class="title"><span class="left"><i class="fa fa-github title"></i>_(Feedback and issues)_</span></div>
 <div class="tft-issue">
-<p class="tft-issue-intro">Report a bug, something that is not implemented yet, or an idea. This opens a new issue on GitHub with your text filled in; you review and submit it there. Nothing is sent from this server.</p>
-<div class="tft-segment" role="radiogroup" aria-label="Kind of report">
-<button type="button" class="tft-segment-option" role="radio" aria-checked="true" data-kind="Bug">Bug</button><button type="button" class="tft-segment-option" role="radio" aria-checked="false" data-kind="Missing">Not implemented yet</button><button type="button" class="tft-segment-option" role="radio" aria-checked="false" data-kind="Feature">Feature idea</button><button type="button" class="tft-segment-option" role="radio" aria-checked="false" data-kind="Design">Design</button>
+<p class="tft-issue-intro"><?= aurora_te('Report a bug, something that is not implemented yet, or an idea. This opens a new issue on GitHub with your text filled in; you review and submit it there. Nothing is sent from this server.') ?></p>
+<div class="tft-segment" role="radiogroup" aria-label="<?= aurora_te('Kind of report') ?>">
+<button type="button" class="tft-segment-option" role="radio" aria-checked="true" data-kind="Bug"><?= aurora_te('Bug') ?></button><button type="button" class="tft-segment-option" role="radio" aria-checked="false" data-kind="Missing"><?= aurora_te('Not implemented yet') ?></button><button type="button" class="tft-segment-option" role="radio" aria-checked="false" data-kind="Feature"><?= aurora_te('Feature idea') ?></button><button type="button" class="tft-segment-option" role="radio" aria-checked="false" data-kind="Design"><?= aurora_te('Design') ?></button>
 </div>
-<label class="tft-field"><span>Summary</span><input type="text" id="tft-issue-title" maxlength="120" placeholder="For example: Docker groups do not save"></label>
-<label class="tft-field"><span>Details</span><textarea id="tft-issue-body" rows="6" placeholder="What happened, or what would you like? Which page? Steps to reproduce help a lot."></textarea></label>
-<label class="tft-check"><input type="checkbox" id="tft-issue-env" checked> Add system details: plugin <?= htmlspecialchars($auroraInstalled ?: 'unknown') ?>, Unraid <?= htmlspecialchars((string) ($var['version'] ?? 'unknown')) ?>, theme <?= htmlspecialchars((string) ($display['theme'] ?? 'unknown')) ?>, layout <?= htmlspecialchars((string) ($aurora['layout'] ?? '')) ?>, browser</label>
-<div class="tft-issue-actions"><button type="button" class="tft-button tft-button-primary" id="tft-issue-open" disabled><i class="fa fa-github"></i> Open issue on GitHub</button><a class="tft-link" href="https://github.com/<?= htmlspecialchars($auroraRepo) ?>/issues" target="_blank" rel="noopener noreferrer">See existing issues</a></div>
+<label class="tft-field"><span><?= aurora_te('Summary') ?></span><input type="text" id="tft-issue-title" maxlength="120" placeholder="<?= aurora_te('For example: Docker groups do not save') ?>"></label>
+<label class="tft-field"><span><?= aurora_te('Details') ?></span><textarea id="tft-issue-body" rows="6" placeholder="<?= aurora_te('What happened, or what would you like? Which page? Steps to reproduce help a lot.') ?>"></textarea></label>
+<label class="tft-check"><input type="checkbox" id="tft-issue-env" checked> <?= aurora_te('Add system details: plugin {0}, Unraid {1}, theme {2}, layout {3}, browser', $auroraInstalled ?: aurora_t('unknown'), (string) ($var['version'] ?? aurora_t('unknown')), (string) ($display['theme'] ?? aurora_t('unknown')), (string) ($aurora['layout'] ?? '')) ?></label>
+<div class="tft-issue-actions"><button type="button" class="tft-button tft-button-primary" id="tft-issue-open" disabled><i class="fa fa-github"></i> <?= aurora_te('Open issue on GitHub') ?></button><a class="tft-link" href="https://github.com/<?= htmlspecialchars($auroraRepo) ?>/issues" target="_blank" rel="noopener noreferrer">_(See existing issues)_</a></div>
 </div>
 <script>
 (function () {
@@ -351,16 +354,12 @@ function auroraInstall(button, plg, forced) {
 
 <div class="title"><span class="left"><i class="fa fa-code title"></i>_(Your own changes)_</span></div>
 
-Put your own rules in these files on the flash drive. They are loaded after the theme and survive
-plugin updates. `custom.css` and `custom.js` apply to every page of the webGUI, `custom-login.css`
-to the login page only (its colours are variables such as `--tp-primary`, `--tp-bg` and `--tp-card`):
+_(Put your own rules in these files on the flash drive. They are loaded after the theme and survive plugin updates. `custom.css` and `custom.js` apply to every page of the webGUI, `custom-login.css` to the login page only (its colours are variables such as `--tp-primary`, `--tp-bg` and `--tp-card`):)_
 
-- `/boot/config/plugins/Aurora-Theme/custom.css` <?= is_file('/boot/config/plugins/Aurora-Theme/custom.css') ? '&mdash; found' : '&mdash; not present' ?>
-- `/boot/config/plugins/Aurora-Theme/custom.js` <?= is_file('/boot/config/plugins/Aurora-Theme/custom.js') ? '&mdash; found' : '&mdash; not present' ?>
-- `/boot/config/plugins/Aurora-Theme/custom-login.css` <?= is_file('/boot/config/plugins/Aurora-Theme/custom-login.css') ? '&mdash; found' : '&mdash; not present' ?>
+- `/boot/config/plugins/Aurora-Theme/custom.css` <?= is_file('/boot/config/plugins/Aurora-Theme/custom.css') ? '&mdash; ' . aurora_te('found') : '&mdash; ' . aurora_te('not present') ?>
+- `/boot/config/plugins/Aurora-Theme/custom.js` <?= is_file('/boot/config/plugins/Aurora-Theme/custom.js') ? '&mdash; ' . aurora_te('found') : '&mdash; ' . aurora_te('not present') ?>
+- `/boot/config/plugins/Aurora-Theme/custom-login.css` <?= is_file('/boot/config/plugins/Aurora-Theme/custom-login.css') ? '&mdash; ' . aurora_te('found') : '&mdash; ' . aurora_te('not present') ?>
 
 <div class="title"><span class="left"><i class="fa fa-life-ring title"></i>_(Emergency switch)_</span></div>
 
-If the theme ever makes a page unusable, open any page with `?aurora=off` added to the address,
-for example `/Dashboard?aurora=off`. The plugin then loads nothing in that browser until you open
-a page with `?aurora=on`. <?= !empty($_COOKIE['aurora_off']) ? '**The switch is currently off in this browser.**' : '' ?>
+_(If the theme ever makes a page unusable, open any page with `?aurora=off` added to the address, for example `/Dashboard?aurora=off`. The plugin then loads nothing in that browser until you open a page with `?aurora=on`.)_ <?= !empty($_COOKIE['aurora_off']) ? '<b>' . aurora_te('The switch is currently off in this browser.') . '</b>' : '' ?>

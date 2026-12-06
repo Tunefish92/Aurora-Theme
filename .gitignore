@@ -9,3 +9,6 @@ __pycache__/
 
 # Design prototype, not part of the plugin
 index.html
+
+# Tables for a translation reviewer, written by plugin/lang.py --export
+plugin/lang/review/

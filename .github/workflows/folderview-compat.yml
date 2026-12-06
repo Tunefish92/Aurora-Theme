@@ -108,6 +108,23 @@ jobs:
         if: matrix.plugin == 'fvplus'
         run: node plugin/test/accent_contrast.mjs
 
+      # Docker editor, "Show docker allocations": the column headings sort the list both ways (#46).
+      - name: Check Docker allocations sorting
+        if: matrix.plugin == 'fvplus'
+        env:
+          UNRAID_WEBGUI: ${{ runner.temp }}/webgui
+        run: |
+          node plugin/test/docker_allocations.mjs
+          THEME=white node plugin/test/docker_allocations.mjs
+
+      # Translations (#44): the list of texts is current and every language file is sound; the
+      # library that looks texts up (PHP).
+      - name: Check translations
+        if: matrix.plugin == 'fvplus'
+        run: |
+          python3 plugin/lang.py --check
+          php plugin/test/lang_lib.php
+
       # Also only Playwright: plugin controls inside Unraid's .unapi marker keep their own font (#39).
       - name: Check plugin controls
         if: matrix.plugin == 'fvplus'
