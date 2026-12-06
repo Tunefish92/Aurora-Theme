@@ -46,7 +46,7 @@
 
 ## Docker allocations: sort by column (#46)
 
-- **Status:** implemented on `feature/translations`, not committed, not published.
+- **Status:** in dev build 2026.12.06.1456-dev; not in a stable release yet.
 - **Reported:** medic4085, 2026-12-06, plugin 2026.11.30.1930, Unraid 7.4.1.
 - **Done:** column headings are buttons (`renderAllocations()`, `compareAllocations()` in enhance.js); a click sorts ascending, the next descending; addresses as numbers, ports by the lowest published port, containers without an address or ports last both ways; the order holds while filtering and when Unraid refills the box; on phones the headings are a row of buttons. Check: `plugin/test/docker_allocations.mjs` (Black, White, 390 px, with Unraid 7.4.1's stylesheets), in CI.
 - **Open:**
@@ -55,10 +55,10 @@
 
 ## Translations (#44)
 
-- **Status:** groundwork, Simplified Chinese draft and reviewer spreadsheet ready on `feature/translations`; not committed, not published. Waiting for the user to publish and for gldl137's review.
-- **Done:** every text of the theme through `t()` / `aurora_t()` / page marks / stylesheet labels (465 texts, `plugin/lang/template.json`); language from Unraid's setting; `plugin/src/lang/zh_CN.json` (draft, all texts, Unraid's pack wording for shared terms); `plugin/lang.py --export / --import` for a spreadsheet (`plugin/lang/review/zh_CN.csv`, not in git); build.py creates the `lang` folder on the server (it did not, the install would have failed); the tab is read from the menu entry's address, so the theme works in a translated Unraid; the Dashboard summary reads uptime and array usage without English words; `LOCALE=zh_CN LANGPACK=… plugin/test/translations.sh` shows a real language on the fake server.
+- **Status:** groundwork and the Simplified Chinese draft are in dev build 2026.12.06.1456-dev; not in a stable release yet. Waiting for gldl137's review.
+- **Done:** every text of the theme through `t()` / `aurora_t()` / page marks / stylesheet labels (465 texts, `plugin/lang/template.json`); language from Unraid's setting; `plugin/src/lang/zh_CN.json` (draft, all texts, Unraid's pack wording for shared terms); `plugin/lang.py --export / --import` for a spreadsheet (`plugin/lang/review/zh_CN.xlsx`, in the repository while the review is open); build.py creates the `lang` folder on the server (it did not, the install would have failed); the tab is read from the menu entry's address, so the theme works in a translated Unraid; the Dashboard summary reads uptime and array usage without English words; `LOCALE=zh_CN LANGPACK=… plugin/test/translations.sh` shows a real language on the fake server.
 - **Open:**
-  - [ ] Send gldl137 the spreadsheet (attach `plugin/lang/review/zh_CN.csv` to the issue), take the corrections in with `--import`.
+  - [ ] Point gldl137 to `plugin/lang/review/zh_CN.xlsx` on `dev`, take the corrections in with `--import`, write the table again, and remove it when the review is done.
   - [ ] Decide before a stable release whether the unreviewed draft ships (it ships with any build while the file is in `plugin/src/lang/`).
   - [ ] Places that still match Unraid's English text and so behave differently in a translated Unraid (enhance.js): the memory size on the Dashboard summary (`/Memory:/`), array state pill colour (`/started/`, `/stopp|offline|invalid|error/`), Docker "update ready", Tools page callouts (`WARNING`, `NOTE`), port dialog "edit" title, Main "current operation", operation state colour, Users page (`/^users$/`, `/management/` for administrators), login page "logged out". Each needs a class or id from Unraid's markup instead of the text.
   - [ ] Counts have one form per language file entry pair (`{0} container` / `{0} containers`); languages with more plural forms would need more.
