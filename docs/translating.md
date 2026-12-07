@@ -63,8 +63,9 @@ For maintainers:
 
 ## Languages
 
-- `zh_CN` (Simplified Chinese): a first draft written without a native speaker, with the wording
-  of Unraid's own Chinese language pack for the words both use. Waiting for review (#44).
+- `zh_CN` (Simplified Chinese): written with the wording of Unraid's own Chinese language pack
+  for the words both use, and reviewed by a native speaker (gldl137, #44) on 2026-12-06 without
+  corrections.
 
 ## Trying a translation on your server
 
