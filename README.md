@@ -91,7 +91,7 @@ Files in `/boot/config/plugins/Aurora-Theme/` on the flash drive load after the 
 
 The theme follows the language set in Unraid (**Settings > Display Settings**). Unraid's language packs translate Unraid's own words; the text the theme adds comes from one file per language in this repository. Where a text has no translation yet, it stays English.
 
-- **Simplified Chinese** (`zh_CN`): a first draft, waiting for review by a native speaker.
+- **Simplified Chinese** (`zh_CN`): complete, reviewed by a native speaker (thanks to gldl137).
 
 To add a language or correct one, see [docs/translating.md](docs/translating.md). A translation file can also be tried on your own server without a new release.
 
