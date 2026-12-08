@@ -3680,14 +3680,17 @@
    * Community Applications: its Change Log, Credits and Statistics view is shown as a modal by
    * the theme; a click on the dimmed backdrop closes it like its own close button. App names in
    * the search field are not spell-checked (no red underline).
-   * Dashboard, Disk Location tile: each bay lists the colours of its drive's orbs (grey for an
-   * empty bay, green, yellow, red, blue) in data-tp-orbs, which theme.css tints the bay by.
+   * Dashboard, Disk Location tile (in Aurora's look, not with "the plugin's own look"): each bay
+   * lists the colours of its drive's orbs (grey for an empty bay, green, yellow, red, blue) in
+   * data-tp-orbs, which theme.css marks the bay by, and gets in data-tp-ink whether its number
+   * reads better in white or black on the colour the user gave the bay in Disk Location (#48).
    * Asked with :has() in the stylesheet instead, every table cell on every page took part in
-   * each restyle (FolderView Plus's Docker list loaded half again as slowly).
+   * each restyle (FolderView Plus's Docker list loaded half again as slowly). The groups then
+   * shrink to fit the tile (diskLocationFit).
    */
   function diskLocationBays() {
     const tile = document.getElementById('tblDiskLocation');
-    if (!tile) return;
+    if (!tile || document.documentElement.classList.contains('tp-disklocation-plugin')) return;
     tile.querySelectorAll(':is(.flex-container-layout_h, .flex-container-layout_v) > div').forEach(function (bay) {
       const colours = [];
       bay.querySelectorAll('i.orb-disklocation').forEach(function (orb) {
@@ -3695,7 +3698,62 @@
         if (colour && !colours.includes(colour)) colours.push(colour);
       });
       if (colours.length) bay.dataset.tpOrbs = colours.join(' ');
+      const ink = inkFor(getComputedStyle(bay).backgroundColor);
+      if (ink) bay.dataset.tpInk = ink;
     });
+    diskLocationFit(tile);
+  }
+
+  /**
+   * 'light' or 'dark': the text colour (white or black) with the higher contrast on a CSS colour
+   * such as "rgb(239, 100, 65)"; null for a transparent or unreadable colour.
+   */
+  function inkFor(colour) {
+    const parts = (colour.match(/[\d.]+/g) || []).map(Number);
+    if (parts.length < 3 || (parts.length > 3 && parts[3] < 0.5)) return null;
+    const channel = function (value) {
+      const share = value / 255;
+      return share <= 0.04045 ? share / 12.92 : Math.pow((share + 0.055) / 1.055, 2.4);
+    };
+    const luminance = 0.2126 * channel(parts[0]) + 0.7152 * channel(parts[1]) + 0.0722 * channel(parts[2]);
+    // Contrast with white (1.05 / (L + 0.05)) against contrast with black ((L + 0.05) / 0.05).
+    return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05 ? 'light' : 'dark';
+  }
+
+  /**
+   * Disk Location tile: when the widest group is wider than the tile (a long row of bays in
+   * Aurora's cards), every group is shrunk by the same factor (--tp-dl-zoom, at least half size)
+   * so nothing is cut off and the bays keep one size. Measured again when the tile's width
+   * changes (window, Dashboard columns).
+   */
+  function diskLocationFit(tile) {
+    const cell = tile.querySelector('.dl-group-wrap') && tile.querySelector('.dl-group-wrap').parentElement;
+    if (!cell) return;
+    let lastWidth = -1;
+    const fit = function () {
+      const style = getComputedStyle(cell);
+      const room = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      if (room <= 0 || room === lastWidth) return;
+      lastWidth = room;
+      tile.style.removeProperty('--tp-dl-zoom');
+      let widest = 0;
+      cell.querySelectorAll(':scope > .dl-group-wrap').forEach(function (group) {
+        let left = Infinity;
+        let right = -Infinity;
+        group.querySelectorAll('.grid-container [id^="bg4-"], .grid-container .flex-container-layout_h > div, .grid-container .flex-container-layout_v > div').forEach(function (bay) {
+          const box = bay.getBoundingClientRect();
+          left = Math.min(left, box.left);
+          right = Math.max(right, box.right);
+        });
+        if (right > left) widest = Math.max(widest, right - left);
+      });
+      if (widest > room) tile.style.setProperty('--tp-dl-zoom', String(Math.max(0.5, Math.floor((room / widest) * 1000) / 1000)));
+    };
+    fit();
+    if (!cell.tpFitObserved && window.ResizeObserver) {
+      cell.tpFitObserved = true;
+      new ResizeObserver(fit).observe(cell);
+    }
   }
 
   /**

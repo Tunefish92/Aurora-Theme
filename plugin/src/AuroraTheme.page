@@ -14,6 +14,8 @@ $auroraCustomDir = '/boot/config/plugins/Aurora-Theme';
 $auroraClasses = [];
 if (($aurora['layout'] ?? 'top') == 'sidebar') $auroraClasses[] = 'tp-sidebar';
 if (($aurora['enhance'] ?? 'yes') == 'yes') $auroraClasses[] = 'tp-enhance';
+// Disk Location's Dashboard tile as the plugin draws it, without Aurora's cards (#48).
+if (($aurora['disklocation'] ?? 'aurora') == 'plugin') $auroraClasses[] = 'tp-disklocation-plugin';
 // Display Settings, "Favorites enabled" set to No also turns off the theme's starred cards.
 if (($display['favorites'] ?? 'yes') == 'no') $auroraClasses[] = 'tp-no-favourites';
 // The page, from the first part of the address ("/Apps/..." gives tp-on-apps), so rules that
