@@ -69,6 +69,14 @@ _(Page enhancements)_:
 
 > _(Adds elements Unraid does not have, such as the summary strip above the Docker container list.)_
 
+_(Disk Location tile)_:
+: <select name="disklocation">
+  <?=mk_option($aurora['disklocation'] ?? 'aurora', "aurora", _("Aurora's look"))?>
+  <?=mk_option($aurora['disklocation'] ?? 'aurora', "plugin", _("The plugin's own look"))?>
+  </select>
+
+> _(How the Disk Location plugin's tile on the Dashboard looks. Aurora's look shows each bay as a card with its drive's status dot and keeps the colours and the layout you chose in Disk Location. The plugin's own look leaves the tile exactly as Disk Location draws it. Without the Disk Location plugin this setting does nothing.)_
+
 _(Stats page)_:
 : <select name="stats">
   <?=mk_option($aurora['stats'], "yes", _("Enabled"))?>
