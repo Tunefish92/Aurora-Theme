@@ -79,7 +79,7 @@
 
 ## Disk Location tile ignores the user's colours and layout (#48)
 
-- **Status:** fixed on `fix/disk-location-tile` (2026-12-08), not merged, not in a build yet.
+- **Status:** merged into `dev`, in dev build 2026.12.08.2114-dev (2026-12-08); not in a stable release yet.
 - **Reported:** bfox135, 2026-12-08 (Aurora 2026.12.07.0948, Unraid 7.4.1, Black, top bar, Firefox): Aurora's Disk Location tile threw away the colours and group layout set in Disk Location; asked for a way to leave the tile to the plugin.
 - **Cause:** theme.css (#42) set every bay's background with `!important` (state colours instead of the plugin's inline `background-color`), set `float: none !important` on every group (the plugin places groups with an inline float), and turned off the plugin's warning blinking. Bays became fixed 4.8 / 7.6rem cards, so a row of 12 standing bays (65rem) was cut off in a 62rem tile.
 - **Done:** the user's colours, the groups' floats and alignment and the blinking stay; the number is white or black by contrast (`data-tp-ink`); yellow / red rings and the blue border mark state; groups shrink together to fit (`diskLocationFit`, `--tp-dl-zoom`, at least half size); hidden bays stay hidden; an unnamed group gets no "Group" label. New setting `disklocation` = `aurora` / `plugin` (class `tp-disklocation-plugin`: Aurora leaves the tile alone). Check: `plugin/test/disk_location.mjs` rebuilt on the reporter's setup, fails on the old CSS.
