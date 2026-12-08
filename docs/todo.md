@@ -67,7 +67,7 @@
 
 ## Nested groups ("subfolders") on the Docker and VMs tabs (#47)
 
-- **Status:** built on `feature/nested-groups` (2026-12-08), not merged, not in a build yet.
+- **Status:** merged into `dev`, in dev build 2026.12.08.1724-dev (2026-12-08); not in a stable release yet.
 - **Reported:** pairofcrocs, 2026-12-07: wants to put a folder inside another folder. Not said whether they mean Aurora's groups or FolderView folders; the user asked for it in Aurora's groups on the Docker and VMs tabs.
 - **Done:** an optional `parent` per stored group (old files stay flat); `include/GroupsLib.php` keeps a parent only when it names another group, makes no loop and stays within three levels (otherwise the group goes to the top). enhance.js: `groupTree()` / `groupSections()` lay out the sections depth first, a group's count, icons, CPU / memory and start / stop include the groups inside it, closing a group hides them; the header's new button (`openNestMenu`) moves a group into another one, back to the top, or makes a new one inside it; up / down and dragging move a group among the groups of its parent; renaming keeps the children, deleting moves them up one level; the folder menu of a container lists groups indented. Checks: `plugin/test/groups_lib.php`, `plugin/test/nested_groups.mjs` (Black, White, 390 px, VMs), in CI.
 - **Open:**
