@@ -1433,6 +1433,15 @@ table.dashboard > :where(tbody:not([data-fv-dashboard-layout]:not([data-fv-dashb
         flex-basis: 100%;
         content: "";
     }
+
+    /* Groups inside groups take smaller steps; their icons line up under the name. */
+    .tp-group-nested {
+        --tp-group-indent: 1.6rem;
+    }
+
+    .tp-group-nested .tp-group-head .tp-group-apps {
+        padding-left: calc(2.4rem + var(--tp-group-depth, 0) * var(--tp-group-indent));
+    }
 }
 
 .tp-app-icon {
@@ -1709,6 +1718,28 @@ nav.tabs > .tp-segment.tp-title-switch {
     pointer-events: none;
 }
 
+/* Groups inside groups (#47): the name, and the grip with it, move right one step per level
+   (--tp-group-depth, set by updateSectionHeader). Only these move, so in the compact view the
+   sums stay under the CPU and Memory columns. A line in the accent colour marks the levels. */
+.tp-group-nested .tp-group-head > button.tp-group-toggle {
+    margin-left: calc(var(--tp-group-depth, 0) * var(--tp-group-indent, 2.6rem));
+}
+
+.tp-group-nested .tp-group-grip {
+    left: calc(-0.4rem + var(--tp-group-depth, 0) * var(--tp-group-indent, 2.6rem));
+}
+
+.tp-group-nested .tp-group-head::before {
+    position: absolute;
+    top: 0.2rem;
+    bottom: 0.2rem;
+    left: calc(var(--tp-group-depth, 0) * var(--tp-group-indent, 2.6rem) - 1.1rem);
+    width: 2px;
+    border-radius: 1px;
+    background: color-mix(in srgb, var(--tp-primary, var(--brand-orange)) 45%, transparent);
+    content: "";
+}
+
 /* A long group name ends in "…" (the whole name is the tooltip); the count stays beside it. */
 .tp-group-head > button.tp-group-toggle {
     flex: 0 1 auto;
@@ -1926,6 +1957,12 @@ nav.tabs > .tp-segment.tp-title-switch {
 
 .tp-group-menu .fa {
     margin-right: 0.8rem;
+}
+
+/* A group inside another (#47) is indented in the menus under its parent (weighted above the
+   theme's padding for every menu entry). */
+:root .dropdown-menu.tp-group-menu a[style*="--tp-menu-depth"] {
+    padding-left: calc(0.8rem + var(--tp-menu-depth, 0) * 1.6rem);
 }
 
 /* ---- Dialogs opened by enhance.js (new group, rename, confirmations) */

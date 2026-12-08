@@ -1,46 +1,15 @@
 <?php
 // Application groups for the Docker tab, the VMs tab ("?type=vm") and the Dashboard.
-//   GET                      returns {"groups": [{"name": "...", "containers": ["...", ...], "icon": "..."}, ...]}
+//   GET                      returns {"groups": [{"name": "...", "containers": ["...", ...], "icon": "...", "parent": "..."}, ...]}
 //   POST groups=<that JSON>  replaces the stored groups
-// "containers" holds the members' names for both kinds; "icon" is optional (GroupIconsLib.php).
+// "containers" holds the members' names for both kinds; "icon" is optional (GroupIconsLib.php);
+// "parent", also optional, names the group this one sits in (#47, cleaned in GroupsLib.php).
 // Unraid checks its csrf_token on every POST before this file runs, so writes can only come
 // from a logged-in webGUI page. The groups live on the flash drive and survive reboots.
 
-require_once __DIR__ . '/GroupIconsLib.php';
+require_once __DIR__ . '/GroupsLib.php';
 
 define('TFT_GROUPS_FILE', '/boot/config/plugins/Aurora-Theme/' . (($_GET['type'] ?? '') === 'vm' ? 'vm-groups.json' : 'docker-groups.json'));
-
-/**
- * Keeps only well-formed groups; a container can be in one group, the first that names it. An
- * icon is kept only in one of the forms GroupIconsLib.php accepts.
- */
-function tft_clean_groups($groups): array
-{
-    $clean = [];
-    $seenGroups = [];
-    $seenContainers = [];
-    foreach (is_array($groups) ? array_slice($groups, 0, 100) : [] as $group) {
-        $name = is_array($group) && is_string($group['name'] ?? null) ? trim(mb_substr($group['name'], 0, 60)) : '';
-        if ($name === '' || isset($seenGroups[mb_strtolower($name)])) {
-            continue;
-        }
-        $seenGroups[mb_strtolower($name)] = true;
-        $containers = [];
-        foreach (is_array($group['containers'] ?? null) ? array_slice($group['containers'], 0, 500) : [] as $container) {
-            if (!is_string($container) || $container === '' || strlen($container) > 128 || isset($seenContainers[$container])) {
-                continue;
-            }
-            $seenContainers[$container] = true;
-            $containers[] = $container;
-        }
-        $entry = ['name' => $name, 'containers' => $containers];
-        if (aurora_group_icon_valid($group['icon'] ?? null)) {
-            $entry['icon'] = $group['icon'];
-        }
-        $clean[] = $entry;
-    }
-    return $clean;
-}
 
 header('Content-Type: application/json');
 header('Cache-Control: no-store');

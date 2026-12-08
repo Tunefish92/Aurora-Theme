@@ -65,13 +65,17 @@
   - [ ] Chinese on the real Docker and VMs tabs (rows, groups, dialogs) was not seen: the fake server has no containers, the test VM no Docker.
 - **Done when:** the English-text matches above are gone.
 
-## Nested groups ("subfolders") on the Docker tab (#47)
+## Nested groups ("subfolders") on the Docker and VMs tabs (#47)
 
-- **Status:** open, feature request, no decision yet.
-- **Reported:** pairofcrocs, 2026-12-07: wants to put a folder inside another folder. Not said whether they mean Aurora's groups or FolderView folders.
-- **Now:** Aurora's groups are flat (`include/docker-groups.php`: a list of `{name, containers, icon}`). FolderView Plus has nested folders, and Aurora leaves the layout to it when it is installed; FolderView3 has none.
-- **Would need:** a parent per group in the stored data (old files without it stay flat), nesting in the Docker and VMs lists and on the Dashboard, start / stop of a group including its children, drag into and out of a group, collapse per level, a depth limit, and the phone card layout.
-- **Done when:** the user decided, and if built, nested groups work on Docker, VMs and Dashboard in both palettes, both layouts and at phone width.
+- **Status:** built on `feature/nested-groups` (2026-12-08), not merged, not in a build yet.
+- **Reported:** pairofcrocs, 2026-12-07: wants to put a folder inside another folder. Not said whether they mean Aurora's groups or FolderView folders; the user asked for it in Aurora's groups on the Docker and VMs tabs.
+- **Done:** an optional `parent` per stored group (old files stay flat); `include/GroupsLib.php` keeps a parent only when it names another group, makes no loop and stays within three levels (otherwise the group goes to the top). enhance.js: `groupTree()` / `groupSections()` lay out the sections depth first, a group's count, icons, CPU / memory and start / stop include the groups inside it, closing a group hides them; the header's new button (`openNestMenu`) moves a group into another one, back to the top, or makes a new one inside it; up / down and dragging move a group among the groups of its parent; renaming keeps the children, deleting moves them up one level; the folder menu of a container lists groups indented. Checks: `plugin/test/groups_lib.php`, `plugin/test/nested_groups.mjs` (Black, White, 390 px, VMs), in CI.
+- **Open:**
+  - [ ] Dashboard: still one chip per group with its own members only; a parent's chip does not show the containers of the groups inside it. Decide whether it should.
+  - [ ] Member rows of a nested group are not indented, only its header.
+  - [ ] New Chinese texts (7) are not reviewed by gldl137.
+  - [ ] Not seen on a real server.
+- **Done when:** released, and the reporter confirms it covers their case.
 
 ## CI: FolderView3 checks fail now and then on the side without Aurora
 
