@@ -35,7 +35,7 @@
 
 ## Login page stays light after switching back to dark (#45)
 
-- **Status:** closed by the reporter on 2026-12-07, cause not confirmed. "Dynamix color theme" under Display Settings was White while the pages looked dark ("I thought it was dark until I used the sun/moon button"); after setting Black there and switching with the button it works. So the pages can look dark while dynamix.cfg says `white`, which the login page then follows. How that state came about is not known; the plan below still applies if it is reported again.
+- **Status:** closed by the reporter on 2026-12-07; the cause in Aurora is not confirmed. The reporter's finding: the Dynamix colour theme under Display Settings said White and won over what the sun / moon switch had set, so the login page stayed light; after setting Black there and using the switch once it works. Aurora has no dark / light setting of its own: the switch writes that same Dynamix setting (`include/theme.php`, then the Unraid API's `setTheme`). So the switch's change to dark did not hold on that server: something wrote `white` back after it, most likely the Unraid API's own copy of the theme. Checked in the sources on 2026-12-07: Aurora's palette, Unraid's pages and the login page all go by `$display['theme']` (webgui 7.4.1: `DefaultPageLayout.php`, `.login.php`), Unraid's web components only add a `dark` class from the API's theme and never change `Theme--black` / `Theme--white` (unraid/api `web/src/store/theme.ts`), and the report's "Dynamix theme: white" is read from the same value. Not reproduced.
 - **Reported:** medic4085, 2026-12-06, plugin 2026.11.30.1930, Unraid 7.4.1, top layout, Firefox 161.
 - **Cause:** unknown. Checked in the webgui source (tag 7.4.1): the login page and every other page take the theme from the same place (`$display['theme']` in dynamix.cfg, `ThemeHelper::getThemeHtmlClass()`), `.login.php` is unchanged since 7.3, and login.css is light only under `.Theme--white` / `.Theme--azure`. So a light login page means dynamix.cfg said `white` when it was drawn, or the browser showed a stored copy. The report's system details say "Dynamix theme: white", and issue #46 from the same minutes says the same next to a dark screenshot, so the saved theme may really be `white` while pages look dark.
 - **Plan:**
@@ -64,3 +64,21 @@
   - [ ] Counts have one form per language file entry pair (`{0} container` / `{0} containers`); languages with more plural forms would need more.
   - [ ] Chinese on the real Docker and VMs tabs (rows, groups, dialogs) was not seen: the fake server has no containers, the test VM no Docker.
 - **Done when:** the English-text matches above are gone.
+
+## Nested groups ("subfolders") on the Docker and VMs tabs (#47)
+
+- **Status:** built on `feature/nested-groups` (2026-12-08), not merged, not in a build yet.
+- **Reported:** pairofcrocs, 2026-12-07: wants to put a folder inside another folder. Not said whether they mean Aurora's groups or FolderView folders; the user asked for it in Aurora's groups on the Docker and VMs tabs.
+- **Done:** an optional `parent` per stored group (old files stay flat); `include/GroupsLib.php` keeps a parent only when it names another group, makes no loop and stays within three levels (otherwise the group goes to the top). enhance.js: `groupTree()` / `groupSections()` lay out the sections depth first, a group's count, icons, CPU / memory and start / stop include the groups inside it, closing a group hides them; the header's new button (`openNestMenu`) moves a group into another one, back to the top, or makes a new one inside it; up / down and dragging move a group among the groups of its parent; renaming keeps the children, deleting moves them up one level; the folder menu of a container lists groups indented. Checks: `plugin/test/groups_lib.php`, `plugin/test/nested_groups.mjs` (Black, White, 390 px, VMs), in CI.
+- **Open:**
+  - [ ] Dashboard: still one chip per group with its own members only; a parent's chip does not show the containers of the groups inside it. Decide whether it should.
+  - [ ] Member rows of a nested group are not indented, only its header.
+  - [ ] New Chinese texts (7) are not reviewed by gldl137.
+  - [ ] Not seen on a real server.
+- **Done when:** released, and the reporter confirms it covers their case.
+
+## CI: FolderView3 checks fail now and then on the side without Aurora
+
+- **Status:** watch. The push runs for Release 2026.12.07.0948 (65bd3ce) failed in two places, the scheduled runs on the same commit passed later that day.
+- **Seen:** `fv3 docker busy` (edge cases, shard 2): FolderView3 alone showed 0 folders instead of 6, so the comparison with Aurora failed; `group icons, black, stack server` (compatibility, fv3): "fv3FolderData is not defined". Both are FolderView3 not having loaded its folders yet; FolderView3 itself is unchanged since 2026-11-17.
+- **Plan:** if it happens again, wait in the tests for FolderView3's folder data before comparing, instead of re-running.

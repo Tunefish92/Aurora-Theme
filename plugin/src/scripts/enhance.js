@@ -158,6 +158,91 @@
     return Array.isArray(list) ? list.filter(function (group) { return group && typeof group.name === 'string' && Array.isArray(group.containers); }) : [];
   }
 
+  // Groups can sit inside other groups (#47), named in "parent"; three levels at most, the same
+  // limit include/docker-groups.php keeps.
+  const GROUP_LEVELS = 3;
+
+  /**
+   * The group a group sits in, or null for a top-level group. A parent that does not exist, a
+   * loop (A in B in A) or a chain deeper than GROUP_LEVELS counts as top level, so a damaged
+   * file never hides a group.
+   */
+  function groupParent(groups, group) {
+    if (typeof group.parent !== 'string' || !group.parent) return null;
+    const parent = groups.find(function (other) { return other !== group && other.name === group.parent; }) || null;
+    let level = 1;
+    for (let step = parent; step; step = groups.find(function (other) { return other !== step && other.name === step.parent; }) || null) {
+      if (step === group || level >= GROUP_LEVELS) return null;
+      level++;
+    }
+    return parent;
+  }
+
+  /**
+   * The groups in the order the tabs show them: each group followed by the groups inside it
+   * (depth first), groups of the same parent in their saved order. Each entry is { group, depth,
+   * parent }, depth 0 for a top-level group.
+   */
+  function groupTree(groups) {
+    const parents = new Map(groups.map(function (group) { return [group, groupParent(groups, group)]; }));
+    const tree = [];
+    const visit = function (parent, depth) {
+      groups.forEach(function (group) {
+        if (parents.get(group) !== parent) return;
+        tree.push({ group: group, depth: depth, parent: parent });
+        visit(group, depth + 1);
+      });
+    };
+    visit(null, 0);
+    return tree;
+  }
+
+  /**
+   * A group and every group inside it, at any depth.
+   */
+  function groupWithDescendants(groups, group) {
+    const found = [group];
+    for (let index = 0; index < found.length; index++) {
+      groups.forEach(function (other) {
+        if (!found.includes(other) && groupParent(groups, other) === found[index]) found.push(other);
+      });
+    }
+    return found;
+  }
+
+  /**
+   * The sections of a tab's list in display order, one per group (see groupTree), each with
+   *   members: its own containers or VMs (the rows placed under its header),
+   *   items: those of the groups inside it too (counted, started and stopped with it),
+   *   depth, first / last among the groups of its parent (for the up / down buttons),
+   *   collapsed: closed itself, hidden: inside a closed group.
+   * isCollapsed(key) says whether a section is closed; key is 'g:' + the group's name.
+   */
+  function groupSections(store, items, isCollapsed) {
+    const tree = groupTree(store.groups);
+    const path = [];
+    return tree.map(function (entry) {
+      const family = new Set(groupWithDescendants(store.groups, entry.group));
+      const siblings = tree.filter(function (other) { return other.parent === entry.parent; });
+      const key = 'g:' + entry.group.name;
+      const section = {
+        key: key,
+        group: entry.group,
+        title: entry.group.name,
+        depth: entry.depth,
+        members: items.filter(function (item) { return store.of(item.name) === entry.group; }),
+        items: items.filter(function (item) { return family.has(store.of(item.name)); }),
+        first: siblings[0] === entry,
+        last: siblings[siblings.length - 1] === entry,
+        collapsed: isCollapsed(key),
+      };
+      path.length = entry.depth;
+      section.hidden = path.some(function (outer) { return outer.collapsed || outer.hidden; });
+      path.push(section);
+      return section;
+    });
+  }
+
   // Symbols offered for a group's icon: Font Awesome 4.7, which Unraid ships.
   const GROUP_ICON_SYMBOLS = ['folder', 'film', 'music', 'television', 'picture-o', 'camera', 'video-camera', 'headphones',
     'microphone', 'podcast', 'book', 'newspaper-o', 'gamepad', 'download', 'cloud', 'cloud-download', 'magnet', 'database',
@@ -532,6 +617,47 @@
     document.addEventListener('click', closeMenu);
     document.addEventListener('keydown', function (event) { if (event.key === 'Escape') closeMenu(); });
 
+    /**
+     * Opens a small menu under anchor. entries: { icon, text, depth (indent), onClick } or the
+     * string 'divider'; a click closes the menu, then runs onClick.
+     */
+    const showMenu = function (anchor, entries) {
+      closeMenu();
+      const list = element('ul', 'dropdown-menu tp-group-menu');
+      entries.forEach(function (entry) {
+        if (entry === 'divider') {
+          list.append(element('li', 'divider'));
+          return;
+        }
+        const item = element('li');
+        const link = element('a');
+        link.href = '#';
+        if (entry.depth) link.style.setProperty('--tp-menu-depth', String(entry.depth));
+        link.append(element('i', 'fa fa-fw ' + entry.icon), ' ' + entry.text);
+        link.addEventListener('click', function (event) {
+          event.preventDefault();
+          closeMenu();
+          entry.onClick();
+        });
+        item.append(link);
+        list.append(item);
+      });
+      document.body.append(list);
+      const box = anchor.getBoundingClientRect();
+      list.style.cssText = 'display:block;position:fixed;z-index:10001;margin:0';
+      list.style.top = Math.min(box.bottom + 6, window.innerHeight - list.offsetHeight - 8) + 'px';
+      list.style.left = Math.max(8, Math.min(box.right - list.offsetWidth, window.innerWidth - list.offsetWidth - 8)) + 'px';
+      menu = list;
+    };
+
+    /**
+     * How many levels a group and the groups inside it take up (1 without groups inside).
+     */
+    const levelsOf = function (group) {
+      const below = store.groups.filter(function (other) { return groupParent(store.groups, other) === group; });
+      return 1 + below.reduce(function (most, other) { return Math.max(most, levelsOf(other)); }, 0);
+    };
+
     const store = {
       groups: [],
       load: function () {
@@ -569,9 +695,10 @@
         return store.groups.find(function (group) { return group.containers.includes(name); }) || null;
       },
       // Asks for a name; resolves with the new group, an existing group of that name, or null.
-      create: function () {
+      // A new group goes inside parent when one is given (an existing one stays where it is).
+      create: function (parent) {
         return modal({
-          title: t('New group'),
+          title: parent ? t('New group inside "{0}"', parent.name) : t('New group'),
           message: type === 'vm'
             ? t('Give the group a name. VMs are added to it from their folder button, or by dragging them into it while the list is unlocked.')
             : t('Give the group a name. Containers are added to it from their folder button, or by dragging them into it while the list is unlocked.'),
@@ -582,9 +709,30 @@
           const existing = store.groups.find(function (group) { return group.name.toLowerCase() === name.toLowerCase(); });
           if (existing) return existing;
           const group = { name: name, containers: [] };
+          if (parent) group.parent = parent.name;
           store.groups.push(group);
           return group;
         });
+      },
+      // The group this one sits in, or null at the top level (see groupParent).
+      parentOf: function (group) {
+        return groupParent(store.groups, group);
+      },
+      // The groups group can be put inside: not itself or a group inside it, and only where all
+      // its levels still fit within GROUP_LEVELS.
+      possibleParents: function (group) {
+        const own = groupWithDescendants(store.groups, group);
+        const room = GROUP_LEVELS - levelsOf(group);
+        return groupTree(store.groups).filter(function (entry) { return !own.includes(entry.group) && entry.depth < room; });
+      },
+      // Puts group inside parent (null: back to the top level), after the groups already there.
+      nest: function (group, parent) {
+        if (store.parentOf(group) === parent) return;
+        if (parent && !store.possibleParents(group).some(function (entry) { return entry.group === parent; })) return;
+        if (parent) group.parent = parent.name;
+        else delete group.parent;
+        store.groups = store.groups.filter(function (other) { return other !== group; }).concat(group);
+        store.save();
       },
       assign: function (name, group) {
         store.groups.forEach(function (other) {
@@ -593,12 +741,17 @@
         if (group) group.containers.push(name);
         store.save();
       },
-      // One place up (-1) or down (1) in the order of the groups.
+      // One place up (-1) or down (1) among the groups of the same parent; the groups inside it
+      // move with it.
       move: function (group, step) {
+        const parent = store.parentOf(group);
+        const siblings = store.groups.filter(function (other) { return store.parentOf(other) === parent; });
+        const other = siblings[siblings.indexOf(group) + step];
+        if (!other) return;
         const from = store.groups.indexOf(group);
-        const to = from + step;
-        if (from < 0 || to < 0 || to >= store.groups.length) return;
-        store.groups.splice(to, 0, store.groups.splice(from, 1)[0]);
+        const to = store.groups.indexOf(other);
+        store.groups[from] = other;
+        store.groups[to] = group;
         store.save();
       },
       rename: function (group) {
@@ -612,6 +765,8 @@
           confirmLabel: t('Rename'),
         }).then(function (name) {
           if (!name || name === group.name) return;
+          // The groups inside it name it as their parent.
+          store.groups.forEach(function (other) { if (other.parent === group.name) other.parent = name; });
           group.name = name;
           store.save();
         });
@@ -625,52 +780,66 @@
           store.save();
         });
       },
+      // Deletes a group after asking; the groups inside it move up one level, into its parent.
       remove: function (group) {
+        const parent = store.parentOf(group);
+        const inside = store.groups.filter(function (other) { return store.parentOf(other) === group; });
+        let message = type === 'vm'
+          ? t('Only the group is removed. Its VMs are kept and become ungrouped.')
+          : t('Only the group is removed. Its containers are kept and become ungrouped.');
+        if (inside.length) {
+          message = type === 'vm'
+            ? t('Only the group is removed. Its VMs are kept and become ungrouped, and the groups inside it move up one level.')
+            : t('Only the group is removed. Its containers are kept and become ungrouped, and the groups inside it move up one level.');
+        }
         modal({
           title: t('Delete "{0}"?', group.name),
-          message: type === 'vm'
-            ? t('Only the group is removed. Its VMs are kept and become ungrouped.')
-            : t('Only the group is removed. Its containers are kept and become ungrouped.'),
+          message: message,
           confirmLabel: t('Delete group'),
           danger: true,
         }).then(function (confirmed) {
           if (!confirmed) return;
+          inside.forEach(function (other) {
+            if (parent) other.parent = parent.name;
+            else delete other.parent;
+          });
           store.groups = store.groups.filter(function (other) { return other !== group; });
           store.save();
         });
       },
-      // Small menu next to a folder button: pick a group, make a new one, or leave the group.
+      // Small menu next to a folder button: pick a group (indented inside its parent), make a
+      // new one, or leave the group.
       openMenu: function (anchor, name) {
-        closeMenu();
         const current = store.of(name);
-        const list = element('ul', 'dropdown-menu tp-group-menu');
-        const entry = function (icon, text, onClick) {
-          const item = element('li');
-          const link = element('a');
-          link.href = '#';
-          link.append(element('i', 'fa fa-fw ' + icon), ' ' + text);
-          link.addEventListener('click', function (event) {
-            event.preventDefault();
-            closeMenu();
-            onClick();
-          });
-          item.append(link);
-          list.append(item);
-        };
-        store.groups.forEach(function (group) {
-          entry(group === current ? 'fa-check' : 'fa-folder-o', group.name, function () { store.assign(name, group); });
+        const tree = groupTree(store.groups);
+        const entries = tree.map(function (entry) {
+          return { icon: entry.group === current ? 'fa-check' : 'fa-folder-o', text: entry.group.name, depth: entry.depth, onClick: function () { store.assign(name, entry.group); } };
         });
-        if (store.groups.length) list.append(element('li', 'divider'));
-        entry('fa-plus', t('New group…'), function () {
+        if (tree.length) entries.push('divider');
+        entries.push({ icon: 'fa-plus', text: t('New group…'), onClick: function () {
           store.create().then(function (group) { if (group) store.assign(name, group); });
+        } });
+        if (current) entries.push({ icon: 'fa-times', text: t('Remove from group'), onClick: function () { store.assign(name, null); } });
+        showMenu(anchor, entries);
+      },
+      // The menu of a group header's "Groups inside groups" button: a new group inside this
+      // one, the groups this one can move into, or back to the top level.
+      openNestMenu: function (anchor, group) {
+        const parent = store.parentOf(group);
+        const entries = [];
+        if (groupTree(store.groups).find(function (entry) { return entry.group === group; }).depth < GROUP_LEVELS - 1) {
+          entries.push({ icon: 'fa-plus', text: t('New group inside "{0}"…', group.name), onClick: function () {
+            store.create(group).then(function (created) { if (created) store.save(); });
+          } });
+        }
+        const targets = store.possibleParents(group);
+        if (entries.length && (targets.length || parent)) entries.push('divider');
+        targets.forEach(function (entry) {
+          entries.push({ icon: entry.group === parent ? 'fa-check' : 'fa-folder-o', text: t('Into "{0}"', entry.group.name), depth: entry.depth, onClick: function () { store.nest(group, entry.group); } });
         });
-        if (current) entry('fa-times', t('Remove from group'), function () { store.assign(name, null); });
-        document.body.append(list);
-        const box = anchor.getBoundingClientRect();
-        list.style.cssText = 'display:block;position:fixed;z-index:10001;margin:0';
-        list.style.top = Math.min(box.bottom + 6, window.innerHeight - list.offsetHeight - 8) + 'px';
-        list.style.left = Math.max(8, Math.min(box.right - list.offsetWidth, window.innerWidth - list.offsetWidth - 8)) + 'px';
-        menu = list;
+        // Never empty: a group either has room for one inside it or sits in another.
+        if (parent) entries.push({ icon: 'fa-level-up', text: t('Move to the top level'), onClick: function () { store.nest(group, null); } });
+        showMenu(anchor, entries);
       },
     };
     return store;
@@ -714,7 +883,8 @@
   /**
    * A section's header row on the Docker or VMs tab: open / close with the name and count, the
    * members' icons, and buttons to start or stop the whole section, move the group up or down,
-   * rename or delete it (the last four not for "Ungrouped"). The row's tpItems are the section's
+   * put it inside another group or add one inside it, change its icon, rename or delete it (none
+   * of these for "Ungrouped"). The row's tpItems are the section's
    * members ({ name, running, paused }), set by the tab on every refresh.
    *   options: { noun ('container' / 'VM'), onToggle(), start(stopped items), stop(running items), load,
    *              removeAll(items): a "Remove all" button instead of start and stop (Docker's orphan images) }
@@ -777,6 +947,10 @@
       row.tpUp = iconButton('arrow-up', t('Move group up'), function () { store.move(group, -1); }, 'tp-group-move');
       row.tpDown = iconButton('arrow-down', t('Move group down'), function () { store.move(group, 1); }, 'tp-group-move');
       actions.append(row.tpUp, row.tpDown);
+      actions.append(iconButton('sitemap', t('Put this group inside another, or add a group inside it'), function (event) {
+        event.stopPropagation();
+        store.openNestMenu(event.currentTarget, group);
+      }, 'tp-group-nest-button'));
       actions.append(iconButton('picture-o', t('Change the group icon'), function () { store.chooseIcon(group); }, 'tp-group-icon-button'));
       actions.append(iconButton('pencil', t('Rename group'), function () { store.rename(group); }));
       actions.append(iconButton('trash-o', texts.deleteGroup, function () { store.remove(group); }, 'tp-danger'));
@@ -820,13 +994,17 @@
 
   /**
    * Moves a group by dragging its header's grip (mouse, pen or touch) above or below another
-   * group; its members move with it. A line shows where it will go. "Ungrouped" stays last.
+   * group of the same parent; its members and the groups inside it move with it. A line shows
+   * where it will go. "Ungrouped" stays last.
    */
   function dragGroup(row, grip, store) {
     grip.addEventListener('pointerdown', function (event) {
       if (event.button !== 0 || !listsUnlocked()) return;
       const list = row.parentElement;
-      const others = list ? [...list.querySelectorAll(':scope > tr.tp-group')].filter(function (header) { return header.tpGroup && header !== row; }) : [];
+      const parent = store.parentOf(row.tpGroup);
+      const others = list ? [...list.querySelectorAll(':scope > tr.tp-group')].filter(function (header) {
+        return header.tpGroup && header !== row && store.parentOf(header.tpGroup) === parent;
+      }) : [];
       if (!others.length) return;
       event.preventDefault();
       grip.setPointerCapture(event.pointerId);
@@ -840,14 +1018,16 @@
           const box = header.getBoundingClientRect();
           return box.top + box.height / 2 < y;
         }).length;
-        // The line goes above the group that will follow, or under the last group's section.
+        // The line goes above the group that will follow, or under the last group's section
+        // (the groups inside it included).
         const next = others[place];
         let lineY;
         if (next) {
           lineY = next.getBoundingClientRect().top;
         } else {
           let end = others[others.length - 1];
-          for (let sibling = end.nextElementSibling; sibling && !(sibling.classList.contains('tp-group') && sibling !== row); sibling = sibling.nextElementSibling) {
+          const depth = end.tpDepth || 0;
+          for (let sibling = end.nextElementSibling; sibling && !(sibling.classList.contains('tp-group') && sibling !== row && (sibling.tpDepth || 0) <= depth); sibling = sibling.nextElementSibling) {
             if (sibling.offsetParent && sibling !== row) end = sibling;
           }
           lineY = end.getBoundingClientRect().bottom;
@@ -872,7 +1052,9 @@
         order.splice(place, 0, group);
         const current = store.groups.filter(function (entry) { return order.includes(entry); });
         if (order.every(function (entry, index) { return entry === current[index]; })) return;
-        store.groups = order.concat(store.groups.filter(function (entry) { return !order.includes(entry); }));
+        // The groups of this parent take the places they had in the saved list, in the new order.
+        let next = 0;
+        store.groups = store.groups.map(function (entry) { return order.includes(entry) ? order[next++] : entry; });
         store.save();
       };
       grip.addEventListener('pointermove', onMove);
@@ -884,7 +1066,7 @@
 
   /**
    * Fills in a section header: the group's icon, name, count, the members' icons, open or closed,
-   * and which move buttons work.
+   * how far it is indented (a group inside another, #47), and which move buttons work.
    */
   function updateSectionHeader(header, section, options) {
     const running = section.items.filter(function (item) { return item.running; }).length;
@@ -899,9 +1081,13 @@
     appStrip(header.querySelector('.tp-group-apps'), section.items.map(options.app), 8);
     header.classList.toggle('tp-collapsed', section.collapsed);
     header.querySelector('.tp-group-toggle').setAttribute('aria-expanded', String(!section.collapsed));
+    const depth = section.depth || 0;
+    header.tpDepth = depth;
+    header.classList.toggle('tp-group-nested', depth > 0);
+    if (header.style.getPropertyValue('--tp-group-depth') !== String(depth)) header.style.setProperty('--tp-group-depth', String(depth));
     if (header.tpUp) {
-      header.tpUp.disabled = section.index === 0;
-      header.tpDown.disabled = section.index === options.groupCount - 1;
+      header.tpUp.disabled = section.first;
+      header.tpDown.disabled = section.last;
     }
   }
 
@@ -1903,20 +2089,19 @@
 
     /**
      * Puts the section headers and their containers in order at the top of the list: the groups
-     * in their saved order, then "Ungrouped"; the containers in each section (and the whole list
-     * when there are no groups) in Unraid's order. Runs after every refresh, and moves nothing
+     * in their saved order, each followed by the groups inside it (#47), then "Ungrouped"; the
+     * containers in each section (and the whole list when there are no groups) in Unraid's order.
+     * A closed group hides the groups inside it too. Runs after every refresh, and moves nothing
      * when the order is already right.
      */
     function layoutGroups(rows, orphans) {
-      const sections = store.groups.map(function (group) {
-        return { key: 'g:' + group.name, group: group, title: group.name, items: rows.filter(function (item) { return group.containers.includes(item.name); }) };
-      });
+      const sections = groupSections(store, rows, function (key) { return collapsed.has(key); });
       const grouped = sections.length > 0;
       if (grouped) {
         const rest = rows.filter(function (item) { return !store.of(item.name); });
-        if (rest.length) sections.push({ key: UNGROUPED, group: null, title: t('Ungrouped'), items: rest });
+        if (rest.length) sections.push({ key: UNGROUPED, group: null, title: t('Ungrouped'), items: rest, members: rest, first: true, last: true });
       }
-      if (orphans.length) sections.push({ key: ORPHANS, group: null, title: t('Orphans'), items: orphans, orphans: true });
+      if (orphans.length) sections.push({ key: ORPHANS, group: null, title: t('Orphans'), items: orphans, members: orphans, orphans: true });
       const wanted = new Set(sections.map(function (section) { return section.key; }));
       groupRows.forEach(function (row, key) {
         if (!wanted.has(key)) {
@@ -1927,11 +2112,11 @@
 
       // Without groups the containers come first, as a plain list.
       const order = grouped ? [] : rows.map(function (item) { return item.row; });
-      sections.forEach(function (section, index) {
+      sections.forEach(function (section) {
         const header = groupRow(section.key, section.group);
         header.tpItems = section.items;
         header.tpKey = section.key;
-        section.index = index;
+        header.tpHidden = Boolean(section.hidden);
         section.collapsed = collapsed.has(section.key);
         if (section.orphans) {
           updateSectionHeader(header, section, {
@@ -1948,7 +2133,6 @@
         }
         updateSectionHeader(header, section, {
           noun: 'container',
-          groupCount: store.groups.length,
           app: function (item) {
             const image = item.row.querySelector('td.ct-name img.img');
             const trigger = item.row.querySelector('td.ct-name span.hand[id]');
@@ -1961,8 +2145,8 @@
         header.querySelector('.tp-group-mem').hidden = !load.mem;
         header.querySelector('.tp-group-load').hidden = !load.cpu;
         order.push(header);
-        section.items.forEach(function (item) {
-          item.collapsed = section.collapsed;
+        section.members.forEach(function (item) {
+          item.collapsed = section.collapsed || section.hidden;
           order.push(item.row);
         });
       });
@@ -2158,7 +2342,7 @@
         const items = header.tpItems || [];
         const filtering = activeFilter !== 'all' || query !== '';
         const show = items.length ? items.some(function (item) { return item.visible; }) : !filtering;
-        header.classList.toggle('tp-filtered-out', !show);
+        header.classList.toggle('tp-filtered-out', !show || header.tpHidden);
       });
     }
 
@@ -4352,7 +4536,7 @@
    * which is easy to miss. Each VM gets a chevron button in front of its icon that does the same,
    * and turns while the details are open. Unraid remembers which VMs are open.
    * VMs tab: the theme's groups for VMs, as on the Docker tab: collapsible sections in the
-   * groups' order and then "Ungrouped", the VMs in Unraid's order, each section with its VMs'
+   * groups' order (groups inside groups under their parent, #47) and then "Ungrouped", the VMs in Unraid's order, each section with its VMs'
    * icons and start / stop for all of them; "+ Group" above the list and a folder button on each
    * VM. Not while FolderView arranges the list.
    */
@@ -4519,12 +4703,10 @@
       if (!toolbar.isConnected) anchor.before(toolbar);
       list.querySelectorAll(':scope > tr:not([parent-id]):not(.tp-group) > td[colspan="8"]').forEach(function (cell) { cell.colSpan = 9; });
       items.forEach(decorate);
-      const sections = store.groups.map(function (group) {
-        return { key: 'g:' + group.name, group: group, title: group.name, items: items.filter(function (item) { return group.containers.includes(item.name); }) };
-      });
+      const sections = groupSections(store, items, function (key) { return collapsed.has(key); });
       if (sections.length) {
         const rest = items.filter(function (item) { return !store.of(item.name); });
-        if (rest.length) sections.push({ key: UNGROUPED, group: null, title: t('Ungrouped'), items: rest });
+        if (rest.length) sections.push({ key: UNGROUPED, group: null, title: t('Ungrouped'), items: rest, members: rest, first: true, last: true });
       }
       const wanted = new Set(sections.map(function (section) { return section.key; }));
       headers.forEach(function (row, key) {
@@ -4539,24 +4721,23 @@
       }
       // Each VM's rows are collected before anything moves.
       const order = [];
-      sections.forEach(function (section, index) {
+      sections.forEach(function (section) {
         const header = headerFor(section.key, section.group);
         header.tpItems = section.items;
         header.tpKey = section.key;
-        section.index = index;
         section.collapsed = collapsed.has(section.key);
+        header.classList.toggle('tp-filtered-out', Boolean(section.hidden));
         updateSectionHeader(header, section, {
           noun: 'VM',
-          groupCount: store.groups.length,
           app: function (item) {
             const image = item.trigger && item.trigger.querySelector('img');
             return { name: item.name, src: image && image.src, state: item.paused ? 'paused' : item.running ? 'running' : 'stopped', target: item.trigger };
           },
         });
         order.push(header);
-        section.items.forEach(function (item) {
+        section.members.forEach(function (item) {
           rowsOf(item).forEach(function (row) {
-            row.classList.toggle('tp-filtered-out', section.collapsed);
+            row.classList.toggle('tp-filtered-out', section.collapsed || Boolean(section.hidden));
             order.push(row);
           });
         });
