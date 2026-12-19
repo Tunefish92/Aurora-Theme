@@ -67,7 +67,7 @@
 
 ## Nested groups ("subfolders") on the Docker and VMs tabs (#47)
 
-- **Status:** merged into `dev`, in dev build 2026.12.08.1724-dev (2026-12-08); not in a stable release yet.
+- **Status:** released in stable 2026.12.19.1213 (first in dev build 2026.12.08.1724-dev). Open: the items below and the reporter's confirmation.
 - **Reported:** pairofcrocs, 2026-12-07: wants to put a folder inside another folder. Not said whether they mean Aurora's groups or FolderView folders; the user asked for it in Aurora's groups on the Docker and VMs tabs.
 - **Done:** an optional `parent` per stored group (old files stay flat); `include/GroupsLib.php` keeps a parent only when it names another group, makes no loop and stays within three levels (otherwise the group goes to the top). enhance.js: `groupTree()` / `groupSections()` lay out the sections depth first, a group's count, icons, CPU / memory and start / stop include the groups inside it, closing a group hides them; the header's new button (`openNestMenu`) moves a group into another one, back to the top, or makes a new one inside it; up / down and dragging move a group among the groups of its parent; renaming keeps the children, deleting moves them up one level; the folder menu of a container lists groups indented. Checks: `plugin/test/groups_lib.php`, `plugin/test/nested_groups.mjs` (Black, White, 390 px, VMs), in CI.
 - **Open:**
@@ -79,7 +79,7 @@
 
 ## Disk Location tile ignores the user's colours and layout (#48)
 
-- **Status:** merged into `dev`, in dev build 2026.12.08.2114-dev (2026-12-08); not in a stable release yet.
+- **Status:** released in stable 2026.12.19.1213 (first in dev build 2026.12.08.2114-dev). Open: the items below and the reporter's confirmation.
 - **Reported:** bfox135, 2026-12-08 (Aurora 2026.12.07.0948, Unraid 7.4.1, Black, top bar, Firefox): Aurora's Disk Location tile threw away the colours and group layout set in Disk Location; asked for a way to leave the tile to the plugin.
 - **Cause:** theme.css (#42) set every bay's background with `!important` (state colours instead of the plugin's inline `background-color`), set `float: none !important` on every group (the plugin places groups with an inline float), and turned off the plugin's warning blinking. Bays became fixed 4.8 / 7.6rem cards, so a row of 12 standing bays (65rem) was cut off in a 62rem tile.
 - **Done:** the user's colours, the groups' floats and alignment and the blinking stay; the number is white or black by contrast (`data-tp-ink`); yellow / red rings and the blue border mark state; groups shrink together to fit (`diskLocationFit`, `--tp-dl-zoom`, at least half size); hidden bays stay hidden; an unnamed group gets no "Group" label. New setting `disklocation` = `aurora` / `plugin` (class `tp-disklocation-plugin`: Aurora leaves the tile alone). Check: `plugin/test/disk_location.mjs` rebuilt on the reporter's setup, fails on the old CSS.
@@ -93,3 +93,4 @@
 - **Status:** watch. The push runs for Release 2026.12.07.0948 (65bd3ce) failed in two places, the scheduled runs on the same commit passed later that day.
 - **Seen:** `fv3 docker busy` (edge cases, shard 2): FolderView3 alone showed 0 folders instead of 6, so the comparison with Aurora failed; `group icons, black, stack server` (compatibility, fv3): "fv3FolderData is not defined". Both are FolderView3 not having loaded its folders yet; FolderView3 itself is unchanged since 2026-11-17.
 - **Plan:** if it happens again, wait in the tests for FolderView3's folder data before comparing, instead of re-running.
+- **2026-12-19:** `folderview-edge-cases.yml`, case "plus 300 containers in 30 folders" (FolderView Plus), fails on "stop a container": the page stays blocked about 8-10 s with Aurora against 3-4 s without. Seen on the dev push of 2026-12-08 (15cd449) and the weekly run of 2026-12-14 on main (65bd3ce, before #47 / #48), so not caused by those; the run of 2026-12-08 16:24 (322125f) passed. Not looked into yet: runner noise or a change in FolderView Plus that Aurora now slows down.
