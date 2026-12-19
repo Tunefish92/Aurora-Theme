@@ -131,6 +131,16 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     expect(byName.Tools?.left === byName.Media?.left, 'Docker: Tools is not at the top level\'s indent');
     if (shots) await tab.locator('#docker_containers').screenshot({ path: path.join(shots, `nested-groups-docker-${theme}.png`) });
 
+    // Every change in the list redraws it (a container's busy mark while it restarts, Unraid's
+    // reload after an action). Open sections stay open through any number of redraws: "Ungrouped"
+    // flipped between shown and hidden on each one.
+    for (let pass = 1; pass <= 3; pass++) {
+        await tab.evaluate(() => document.querySelector('#docker_list td.ct-name').append(document.createTextNode('')));
+        await tab.waitForTimeout(150);
+        const hiddenRows = (await tab.evaluate(sections, 'docker_list')).flatMap(section => section.members.filter(member => !member.shown).map(member => `${section.name}/${member.name}`));
+        expect(!hiddenRows.length, `Docker: after redraw ${pass} these containers of open sections are hidden: ${hiddenRows.join(', ')}`);
+    }
+
     // Closing Media hides the groups inside it and their containers; Tools stays.
     await header(tab, 'Media').locator('button.tp-group-toggle').click();
     await tab.waitForTimeout(300);
