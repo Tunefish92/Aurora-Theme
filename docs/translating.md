@@ -66,6 +66,9 @@ For maintainers:
 - `zh_CN` (Simplified Chinese): written with the wording of Unraid's own Chinese language pack
   for the words both use, and reviewed by a native speaker (gldl137, #44) on 2026-12-06 without
   corrections.
+- `es_ES` (Spanish, Spain): contributed by PoMpls (#49) on 2026-12-19, prepared with AI
+  assistance and used on their Unraid 7.4.1 server. Checked with `lang.py --check` and on the fake
+  server with Unraid's Spanish language pack; not reviewed by a second native speaker.
 
 ## Trying a translation on your server
 
