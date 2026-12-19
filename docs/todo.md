@@ -88,6 +88,14 @@
   - [ ] 4 new Chinese texts not reviewed.
 - **Done when:** released, and the reporter confirms the tile.
 
+## Docker tab: "Ungrouped" closes after a container action
+
+- **Status:** fixed on `fix/ungrouped-redraw` (2026-12-19), not merged, not in a build yet. Broken in stable 2026.12.19.1213.
+- **Reported:** the user, 2026-12-19: restarting or stopping a container closes the whole group.
+- **Cause:** #47 set each row's state to `section.collapsed || section.hidden`; "Ungrouped" has no `hidden`, so its rows got `undefined`, and `classList.toggle('tp-filtered-out', undefined)` flips the class instead of clearing it. Every redraw of the list (busy mark, reload after the action) flipped the section between shown and hidden. Found with a DOM breakpoint on the FolderView3 host.
+- **Done:** `hidden: false` on Ungrouped and Orphans, `Boolean()` where the state is set and used. Check: `nested_groups.mjs` redraws the list three times and fails on the old code.
+- **Done when:** released.
+
 ## CI: FolderView3 checks fail now and then on the side without Aurora
 
 - **Status:** watch. The push runs for Release 2026.12.07.0948 (65bd3ce) failed in two places, the scheduled runs on the same commit passed later that day.
