@@ -2099,9 +2099,9 @@
       const grouped = sections.length > 0;
       if (grouped) {
         const rest = rows.filter(function (item) { return !store.of(item.name); });
-        if (rest.length) sections.push({ key: UNGROUPED, group: null, title: t('Ungrouped'), items: rest, members: rest, first: true, last: true });
+        if (rest.length) sections.push({ key: UNGROUPED, group: null, title: t('Ungrouped'), items: rest, members: rest, first: true, last: true, hidden: false });
       }
-      if (orphans.length) sections.push({ key: ORPHANS, group: null, title: t('Orphans'), items: orphans, members: orphans, orphans: true });
+      if (orphans.length) sections.push({ key: ORPHANS, group: null, title: t('Orphans'), items: orphans, members: orphans, orphans: true, hidden: false });
       const wanted = new Set(sections.map(function (section) { return section.key; }));
       groupRows.forEach(function (row, key) {
         if (!wanted.has(key)) {
@@ -2146,7 +2146,8 @@
         header.querySelector('.tp-group-load').hidden = !load.cpu;
         order.push(header);
         section.members.forEach(function (item) {
-          item.collapsed = section.collapsed || section.hidden;
+          // A boolean: classList.toggle() with undefined flips the class instead of clearing it.
+          item.collapsed = Boolean(section.collapsed || section.hidden);
           order.push(item.row);
         });
       });
@@ -2329,12 +2330,12 @@
           || (activeFilter === 'stopped' && !item.running && !item.paused)
           || (activeFilter === 'updates' && item.update);
         item.visible = matchesFilter && item.text.includes(query);
-        item.row.classList.toggle('tp-filtered-out', !item.visible || item.collapsed);
+        item.row.classList.toggle('tp-filtered-out', !item.visible || Boolean(item.collapsed));
       });
       // Orphan images are no containers: they show with "All" only.
       orphans.forEach(function (item) {
         item.visible = activeFilter === 'all' && item.text.includes(query);
-        item.row.classList.toggle('tp-filtered-out', !item.visible || item.collapsed);
+        item.row.classList.toggle('tp-filtered-out', !item.visible || Boolean(item.collapsed));
       });
       // A section whose containers are all filtered away is hidden with them; an empty group
       // stays visible so it can be filled, unless a filter or search is active.
