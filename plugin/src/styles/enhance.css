@@ -1529,7 +1529,25 @@ table.dashboard span.outer.solid.tp-update > span.hand::before {
     height: 1.3rem;
 }
 
+/* A container whose icon is a font icon (Font Awesome or Unraid's icon font) instead of an image. */
+.tp-app-icon.tp-app-glyph {
+    display: grid;
+    place-items: center;
+    border-radius: 6px;
+    background: var(--tp-neutral-bg, rgba(127, 127, 127, 0.15));
+    color: var(--tp-text, inherit);
+}
+
+.tp-app-icon.tp-app-glyph > i {
+    font-size: 1.3rem;
+    line-height: 1;
+}
+
 /* Stopped: greyed out, without a dot. */
+.tp-app-icon.tp-app-stopped.tp-app-glyph > i {
+    opacity: 0.45;
+}
+
 .tp-app-icon.tp-app-stopped img {
     opacity: 0.45;
     filter: grayscale(1);

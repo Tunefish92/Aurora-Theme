@@ -89,7 +89,8 @@
   // The first `max` of them are shown and "+n" for the rest; each icon's tooltip is the app's
   // name. An app with a target (the element whose click opens its menu) opens that menu when
   // its icon is clicked. The strip is only rebuilt when the apps or their states change.
-  //   apps: [{ name, src, state: 'running' | 'paused' | 'stopped', update, target }]
+  //   apps: [{ name, src, glyph, state: 'running' | 'paused' | 'stopped', update, target }]
+  //   (glyph: the classes of a font icon, for an app whose icon is one instead of an image)
   const STRIP_ORDER = { running: 0, paused: 1, stopped: 2 };
   /**
    * Draws a strip of app icons (a group's or a folder's members) with at most max icons, apps with
@@ -105,7 +106,10 @@
       strip.addEventListener('click', openFromStrip);
       strip.addEventListener('keydown', openFromStrip);
     }
-    const signature = apps.map(function (app) { return app.name + ':' + app.state + (app.update ? ':u' : '') + (app.target ? '' : ':-'); }).join('|');
+    // The icon is part of it: Unraid swaps a container's image for its "no image" icon when it fails
+    // to load, and a strip that kept the first one it saw showed that icon until the next start or
+    // stop, then the real one again.
+    const signature = apps.map(function (app) { return app.name + ':' + app.state + (app.update ? ':u' : '') + (app.target ? '' : ':-') + ':' + (app.glyph || app.src || ''); }).join('|');
     if (strip.dataset.apps === signature) return;
     strip.dataset.apps = signature;
     const shown = apps.slice(0, max).map(function (app) {
@@ -117,6 +121,11 @@
         item.setAttribute('role', 'button');
         item.tabIndex = 0;
       }
+      if (app.glyph && !app.src) {
+        item.classList.add('tp-app-glyph');
+        item.append(element('i', app.glyph));
+        return item;
+      }
       const image = element('img');
       image.src = app.src || '/plugins/dynamix.docker.manager/images/question.png';
       image.alt = '';
@@ -127,6 +136,19 @@
     if (apps.length > max) shown.push(element('span', 'tp-app-more', '+' + (apps.length - max)));
     strip.replaceChildren(...shown);
     strip.hidden = !apps.length;
+  }
+
+  /**
+   * The icon of one of Unraid's app elements (a row's or chip's icon trigger) for an icon strip:
+   * { src } for an image, { glyph } for a font icon (a container whose template names a Font
+   * Awesome or Unraid icon, drawn as <i class="fa fa-... img">), or {} when it has none.
+   */
+  function appPicture(trigger) {
+    const picture = trigger && trigger.querySelector('img, i');
+    if (!picture) return {};
+    if (picture.tagName === 'IMG') return { src: picture.src };
+    const glyph = [...picture.classList].filter(function (name) { return name !== 'img'; }).join(' ');
+    return glyph ? { glyph: glyph } : {};
   }
 
   /**
@@ -2134,9 +2156,9 @@
         updateSectionHeader(header, section, {
           noun: 'container',
           app: function (item) {
-            const image = item.row.querySelector('td.ct-name img.img');
             const trigger = item.row.querySelector('td.ct-name span.hand[id]');
-            return { name: item.name, src: image && image.src, state: item.paused ? 'paused' : item.running ? 'running' : 'stopped', update: item.update, target: trigger };
+            const picture = appPicture(trigger);
+            return { name: item.name, src: picture.src, glyph: picture.glyph, state: item.paused ? 'paused' : item.running ? 'running' : 'stopped', update: item.update, target: trigger };
           },
         });
         const load = sectionLoad(section.items);
@@ -3237,9 +3259,9 @@
   function chipApps(chips) {
     return chips.map(function (chip) {
       const hand = chip.querySelector(':scope > span.hand');
-      const image = hand && hand.querySelector('img');
+      const picture = appPicture(hand);
       const state = chip.classList.contains('paused') ? 'paused' : chip.classList.contains('started') ? 'running' : 'stopped';
-      return { name: chipName(chip), src: image && image.src, state: state, update: chipUpdate(chip), target: hand };
+      return { name: chipName(chip), src: picture.src, glyph: picture.glyph, state: state, update: chipUpdate(chip), target: hand };
     });
   }
 
@@ -4789,8 +4811,8 @@
         updateSectionHeader(header, section, {
           noun: 'VM',
           app: function (item) {
-            const image = item.trigger && item.trigger.querySelector('img');
-            return { name: item.name, src: image && image.src, state: item.paused ? 'paused' : item.running ? 'running' : 'stopped', target: item.trigger };
+            const picture = appPicture(item.trigger);
+            return { name: item.name, src: picture.src, glyph: picture.glyph, state: item.paused ? 'paused' : item.running ? 'running' : 'stopped', target: item.trigger };
           },
         });
         order.push(header);
