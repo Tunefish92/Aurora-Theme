@@ -5444,6 +5444,29 @@
     });
   }
 
+  // A grey box for an app without a picture, drawn by the browser itself (no request).
+  const NO_ICON = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="9" fill="#8a94a6" fill-opacity="0.28"/><path d="M15 19l9-5 9 5v10l-9 5-9-5z" fill="none" stroke="#8a94a6" stroke-width="2.5" stroke-linejoin="round"/><path d="M15 19l9 5 9-5M24 24v10" fill="none" stroke="#8a94a6" stroke-width="2.5" stroke-linejoin="round"/></svg>');
+
+  /**
+   * Ends Unraid's icon fallback when its fallback picture fails too. Unraid gives each container
+   * icon onerror="this.src='.../question.png'" (older versions without this.onerror=null), so on a
+   * server where question.png does not load (404) every failure sets it again: hundreds of
+   * requests a second and icons that flicker. Listening in the capture phase runs before the
+   * image's own handler; it removes that handler and shows NO_ICON instead, once.
+   */
+  function stopIconFallbackLoop() {
+    document.addEventListener('error', function (event) {
+      const image = event.target;
+      if (!(image instanceof HTMLImageElement)) return;
+      if (!/\/dynamix\.docker\.manager\/images\/question\.png(\?|$)/.test(image.getAttribute('src') || '')) return;
+      image.onerror = null;
+      image.removeAttribute('onerror');
+      image.src = NO_ICON;
+    }, true);
+  }
+
+  // At once, not when the page is ready: the list may already be failing by then.
+  try { stopIconFallbackLoop(); } catch (error) { console.error('Aurora Theme:', error); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();
