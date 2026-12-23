@@ -156,6 +156,31 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     expect(/fixture-app-2-icon\.png$/.test(strip['fixture-app-2'] || ''), `Docker: the strip keeps fixture-app-2's old icon after it changed: ${strip['fixture-app-2']}`);
     expect(strip['fixture-app-3'] === 'fa fa-cube', `Docker: the strip shows "${strip['fixture-app-3']}" for fixture-app-3's font icon`);
 
+    // A server where Unraid's fallback picture is missing (question.png answers 404), with the
+    // onerror older Unraid versions give each icon (no this.onerror=null): every failure set
+    // question.png again, hundreds of requests a second, and the icons flickered. Aurora ends it
+    // with its own placeholder after the first failure. A tab of its own, so question.png is
+    // missing from the start (a loaded copy would come from the browser's cache).
+    {
+        let questionRequests = 0;
+        const missing = ['**/dynamix.docker.manager/images/question.png*', route => { questionRequests++; return route.fulfill({ status: 404, body: '' }); }];
+        const broken = await openWithAurora(browser, { ...pages.docker, name: 'docker', url: `${host.origin}/docker` }, count, aurora(dockerGroups, vmGroups), [...endpoints([]), missing]);
+        await broken.tab.waitForTimeout(500);
+        const before = questionRequests;
+        await broken.tab.evaluate(() => {
+            const image = [...document.querySelectorAll('#docker_list td.ct-name')].find(td => td.querySelector('.appname')?.textContent.trim() === 'fixture-app-1').querySelector('img.img');
+            image.setAttribute('onerror', "this.src='/plugins/dynamix.docker.manager/images/question.png';");
+            image.setAttribute('src', '/state/plugins/dynamix.docker.manager/images/fixture-app-1-missing-icon.png?1');
+        });
+        await broken.tab.waitForTimeout(1500);
+        const icons = await broken.tab.evaluate(() => [...document.querySelectorAll('#docker_list td.ct-name img.img')].map(image => image.getAttribute('src')));
+        expect(questionRequests - before <= 2, `Docker: with question.png missing, ${questionRequests - before} requests for it in 1.5 s (Unraid's fallback loops)`);
+        const notPlaceholder = icons.filter(src => !/^data:image\/svg\+xml,/.test(src || ''));
+        expect(!notPlaceholder.length, `Docker: with question.png missing these icons show no placeholder: ${notPlaceholder.join(', ')}`);
+        if (shots) await broken.tab.locator('#docker_containers').screenshot({ path: path.join(shots, `missing-icons-docker-${theme}.png`) });
+        await broken.context.close();
+    }
+
     // Closing Media hides the groups inside it and their containers; Tools stays.
     await header(tab, 'Media').locator('button.tp-group-toggle').click();
     await tab.waitForTimeout(300);

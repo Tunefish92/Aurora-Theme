@@ -88,6 +88,15 @@
   - [ ] 4 new Chinese texts not reviewed.
 - **Done when:** released, and the reporter confirms the tile.
 
+## Docker icons flicker: Unraid's icon fallback loops when question.png is missing
+
+- **Status:** fixed on `fix/icon-fallback-loop`; why question.png is missing on the user's server is not known yet.
+- **Reported:** the user, 2026-12-23, Tower (Aurora view, no FolderView): row icons flicker constantly; the console shows hundreds of `GET /plugins/dynamix.docker.manager/images/question.png 404` a second, on every page, also with `?aurora=off`.
+- **Cause:** a container without an icon gets `<img src=".../question.png" onerror="this.src='.../question.png';">` (no `this.onerror=null` in the user's Unraid; 7.3's source has it). With question.png answering 404, each failure sets it again: an endless loop. The first fix (strip signature, 012cef5) was a real defect but not this.
+- **Done:** `stopIconFallbackLoop()` in enhance.js: a capture-phase error listener on document; when an image of question.png fails, it removes the handler and shows `NO_ICON` (an inline SVG), once. Check: `nested_groups.mjs` serves question.png as 404 and gives an icon the looping onerror: 1109 requests in 1.5 s on the old code, at most 2 with the fix.
+- **Open:** ask the user what `ls -l /usr/local/emhttp/plugins/dynamix.docker.manager/images/` shows on the server and which Unraid version it runs; the requests on pages without container icons come from somewhere else (DevTools Network, "Initiator" column). Possibly a report to Unraid.
+- **Done when:** the user confirms the flicker and the errors are gone with the dev build.
+
 ## Custom fonts (#50)
 
 - **Status:** done on `feature/custom-fonts`, not yet on a real server.
