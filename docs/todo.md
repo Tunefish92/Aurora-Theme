@@ -96,6 +96,14 @@
 - **Done:** `hidden: false` on Ungrouped and Orphans, `Boolean()` where the state is set and used. Check: `nested_groups.mjs` redraws the list three times and fails on the old code.
 - **Done when:** released.
 
+## CI: every FolderView Plus edge case fails with "configuration is busy"
+
+- **Status:** fixed on `fix/sim-fvplus-version`, to be confirmed by the next CI run of the fake server.
+- **Reported:** CI, `folderview-edge-cases.yml`, dev push 2026-12-19 (4e1460c) and main 2026-12-21: every `plus ...` case fails on both sides, Aurora and FolderView Plus alone, with "Request failed for .../read.php?type=docker. HTTP 400 - FolderView Plus configuration is busy" and 0 folders.
+- **Cause:** FolderView Plus 2026.12.18.10 reads and writes its configuration only while `/boot/config/plugins/folderview.plus/version` (written by its installer) holds a version (`fvplusAcquireBackupLifecycleLock()` in `server/lib.backup-lifecycle.php`). The fake server copied the plugin without running the installer, so the file was missing. Checked with `read.php` in a php:8.3-cli container: without the file the same error, with it the folders.
+- **Done:** `plugin/test/unraid-sim/scenario.mjs` writes `version` (taken from FolderView Plus's .plg) like a real install.
+- **Done when:** the edge-case workflow passes the `plus ...` cases again. The "plus 300 containers" timing note below can only be judged after that.
+
 ## CI: FolderView3 checks fail now and then on the side without Aurora
 
 - **Status:** watch. The push runs for Release 2026.12.07.0948 (65bd3ce) failed in two places, the scheduled runs on the same commit passed later that day.
