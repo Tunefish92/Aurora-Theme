@@ -90,12 +90,12 @@
 
 ## Docker icons flicker: Unraid's icon fallback loops when question.png is missing
 
-- **Status:** fixed on `fix/icon-fallback-loop`; why question.png is missing on the user's server is not known yet.
+- **Status:** fixed (merged 2026-12-23, dev build 2026.12.23.1137-dev); cause found, an Unraid 7.3.2 bug.
 - **Reported:** the user, 2026-12-23, Tower (Aurora view, no FolderView): row icons flicker constantly; the console shows hundreds of `GET /plugins/dynamix.docker.manager/images/question.png 404` a second, on every page, also with `?aurora=off`.
 - **Cause:** a container without an icon gets `<img src=".../question.png" onerror="this.src='.../question.png';">` (no `this.onerror=null` in the user's Unraid; 7.3's source has it). With question.png answering 404, each failure sets it again: an endless loop. The first fix (strip signature, 012cef5) was a real defect but not this.
 - **Done:** `stopIconFallbackLoop()` in enhance.js: a capture-phase error listener on document; when an image of question.png fails, it removes the handler and shows `NO_ICON` (an inline SVG), once. Check: `nested_groups.mjs` serves question.png as 404 and gives an icon the looping onerror: 1109 requests in 1.5 s on the old code, at most 2 with the fix.
-- **Open:** ask the user what `ls -l /usr/local/emhttp/plugins/dynamix.docker.manager/images/` shows on the server and which Unraid version it runs; the requests on pages without container icons come from somewhere else (DevTools Network, "Initiator" column). Possibly a report to Unraid.
-- **Done when:** the user confirms the flicker and the errors are gone with the dev build.
+- **Why question.png was missing:** Unraid 7.3.2's Docker manager deletes the shared question.png when an icon-less container is removed or updated with the cache option ([unraid/webgui#2691](https://github.com/unraid/webgui/issues/2691), fixed by PR #2693 in 7.4.0 and 7.4.1, not in 7.3.2). On the user's server the loop wrote 176,663 lines to nginx's error log, filled the 128 MB `/var/log` and stopped the Unraid API (the `/graphql` WebSocket failed). A reboot restores the file; 7.4.x keeps it. Aurora's guard keeps the loop away on 7.3.x as long as Aurora is on.
+- **Done when:** released (the guard stays useful for servers on Unraid 7.3.x).
 
 ## Custom fonts (#50)
 
@@ -115,7 +115,7 @@
 
 ## CI: every FolderView Plus edge case fails with "configuration is busy"
 
-- **Status:** fixed on `fix/sim-fvplus-version`, to be confirmed by the next CI run of the fake server.
+- **Status:** fixed (merged 2026-12-23); the edge-case runs on b28574c and d7a0bc7 passed.
 - **Reported:** CI, `folderview-edge-cases.yml`, dev push 2026-12-19 (4e1460c) and main 2026-12-21: every `plus ...` case fails on both sides, Aurora and FolderView Plus alone, with "Request failed for .../read.php?type=docker. HTTP 400 - FolderView Plus configuration is busy" and 0 folders.
 - **Cause:** FolderView Plus 2026.12.18.10 reads and writes its configuration only while `/boot/config/plugins/folderview.plus/version` (written by its installer) holds a version (`fvplusAcquireBackupLifecycleLock()` in `server/lib.backup-lifecycle.php`). The fake server copied the plugin without running the installer, so the file was missing. Checked with `read.php` in a php:8.3-cli container: without the file the same error, with it the folders.
 - **Done:** `plugin/test/unraid-sim/scenario.mjs` writes `version` (taken from FolderView Plus's .plg) like a real install.
