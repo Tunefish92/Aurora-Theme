@@ -141,6 +141,21 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
         expect(!hiddenRows.length, `Docker: after redraw ${pass} these containers of open sections are hidden: ${hiddenRows.join(', ')}`);
     }
 
+    // A group header's icon strip follows the rows' icons: Unraid swaps an icon that fails to load
+    // for its "no image" icon, and the strip kept the first icon it saw until the next start or
+    // stop. A container whose icon is a font icon shows that icon, not "no image".
+    await tab.evaluate(() => {
+        const cell = name => [...document.querySelectorAll('#docker_list td.ct-name')].find(td => td.querySelector('.appname')?.textContent.trim() === name);
+        cell('fixture-app-2').querySelector('img.img').setAttribute('src', '/plugins/dynamix.docker.manager/images/fixture-app-2-icon.png');
+        const glyph = document.createElement('i');
+        glyph.className = 'fa fa-cube img';
+        cell('fixture-app-3').querySelector('img.img').replaceWith(glyph);
+    });
+    await tab.waitForTimeout(200);
+    const strip = await tab.evaluate(() => Object.fromEntries([...document.querySelectorAll('#docker_list .tp-app-icon')].map(icon => [icon.dataset.name, icon.querySelector('img')?.getAttribute('src') || icon.querySelector('i')?.className || ''])));
+    expect(/fixture-app-2-icon\.png$/.test(strip['fixture-app-2'] || ''), `Docker: the strip keeps fixture-app-2's old icon after it changed: ${strip['fixture-app-2']}`);
+    expect(strip['fixture-app-3'] === 'fa fa-cube', `Docker: the strip shows "${strip['fixture-app-3']}" for fixture-app-3's font icon`);
+
     // Closing Media hides the groups inside it and their containers; Tools stays.
     await header(tab, 'Media').locator('button.tp-group-toggle').click();
     await tab.waitForTimeout(300);
