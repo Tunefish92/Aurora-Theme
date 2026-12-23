@@ -93,6 +93,18 @@ foreach (['clear-sans', 'bitstream'] as $auroraFamily) {
 :root:root:root { --tp-font-body: clear-sans, system-ui, -apple-system, "Segoe UI", sans-serif; --tp-font-heading: var(--tp-font-body); }
 </style>
 <?php endif; ?>
+<?php
+// Fonts from the plugin's settings, "Custom" (#50): the text, heading and code fonts by name,
+// installed on the device or uploaded on the settings page (include/FontsLib.php). The names
+// only ever hold letters, digits, spaces, dots, hyphens and underscores.
+if (($aurora['font'] ?? 'aurora') === 'custom') {
+    @include_once '/usr/local/emhttp/plugins/Aurora-Theme/include/FontsLib.php';
+    $auroraFontCss = function_exists('aurora_fonts_css') ? aurora_fonts_css($aurora, aurora_fonts(), '/plugins/Aurora-Theme/include/fonts.php') : '';
+    if ($auroraFontCss !== '') {
+        echo "<style id=\"aurora-fonts\">\n$auroraFontCss\n</style>\n";
+    }
+}
+?>
 <script>
 // Theme credit at the end of the footer.
 document.addEventListener('DOMContentLoaded', function () {

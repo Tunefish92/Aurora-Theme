@@ -169,6 +169,17 @@ jobs:
           node plugin/test/nested_groups.mjs
           THEME=white node plugin/test/nested_groups.mjs
 
+      # Custom fonts (#50): the server side in PHP, then the settings page on the fake Unraid
+      # server (Docker): upload a font, apply it, the pages use it, delete it. The upload through
+      # Unraid's login and csrf checks runs in group_icons_stack.sh above.
+      - name: Check custom fonts
+        if: matrix.plugin == 'fv3'
+        env:
+          SCREENSHOTS: ${{ runner.temp }}/screenshots
+        run: |
+          php plugin/test/fonts_lib.php
+          plugin/test/custom_fonts.sh
+
       # Every page alone and with Aurora, Black and White, for the visual review.
       - name: Screenshots
         if: always()
