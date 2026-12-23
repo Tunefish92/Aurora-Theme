@@ -385,6 +385,140 @@ button.tft-link-button:hover {
     margin: 0;
 }
 
+/* ---- Custom fonts (#50): text, headings and code, the uploaded fonts, an upload row.
+   The row and its help are hidden unless "Custom" is chosen. */
+dl[hidden],
+blockquote.tft-hidden {
+    display: none !important;
+}
+
+.tft-fonts {
+    display: grid;
+    gap: 0.8rem;
+    width: 100%;
+    max-width: 48rem;
+}
+
+.tft-fonts > label {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.8rem;
+    margin: 0;
+}
+
+.tft-fonts > label input[type="text"] {
+    width: 100% !important;
+    margin: 0;
+}
+
+.tft-font-files {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.8rem;
+}
+
+.tft-font-files ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tft-font-files ul:empty {
+    display: none;
+}
+
+.tft-font-files li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0.3rem 0.2rem 0.9rem;
+    border: 1px solid var(--tp-border, var(--border-color));
+    border-radius: 999px;
+}
+
+.tft-font-delete {
+    margin: 0 !important;
+    padding: 0.3rem 0.6rem !important;
+    min-width: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--tp-muted, inherit) !important;
+    box-shadow: none !important;
+    cursor: pointer;
+}
+
+.tft-font-delete:hover {
+    color: var(--tp-danger, #e5484d) !important;
+}
+
+.tft-font-none {
+    color: var(--tp-muted, inherit);
+}
+
+.tft-font-upload {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem;
+    margin-left: 9.8rem;
+}
+
+.tft-font-upload input[type="file"] {
+    flex: 1 1 18rem;
+    min-width: 0;
+    margin: 0;
+}
+
+.tft-font-upload input[type="text"] {
+    flex: 1 1 14rem;
+    width: auto !important;
+    min-width: 0;
+    margin: 0;
+}
+
+.tft-font-upload input[type="button"] {
+    flex: none;
+    margin: 0;
+}
+
+.tft-font-note {
+    margin-left: 9.8rem;
+    color: var(--tp-muted, inherit);
+}
+
+.tft-font-note:empty {
+    display: none;
+}
+
+@media (max-width: 767px) {
+    .tft-fonts > label,
+    .tft-font-files {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.3rem;
+    }
+
+    .tft-font-upload,
+    .tft-font-note {
+        margin-left: 0;
+    }
+}
+
+.sweet-alert ul.tft-font-limits {
+    margin: 0.8rem 0 0;
+    padding-left: 1.8rem;
+    text-align: left;
+}
+
+.sweet-alert ul.tft-font-limits li {
+    margin: 0 0 0.6rem;
+    line-height: 1.45;
+}
+
 /* ---- Automatic update schedule: frequency, weekday and time in one row */
 .tft-schedule {
     display: flex;

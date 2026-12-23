@@ -46,12 +46,190 @@ document.getElementById('tft-accent').addEventListener('input', function () {
 </script>
 
 _(Fonts)_:
-: <select name="font">
+: <select name="font" id="tft-font">
   <?=mk_option($aurora['font'] ?? 'aurora', "aurora", _("Aurora: Inter and Space Grotesk"))?>
   <?=mk_option($aurora['font'] ?? 'aurora', "unraid", _("Unraid default: Clear Sans"))?>
+  <?=mk_option($aurora['font'] ?? 'aurora', "custom", _("Custom: fonts you choose"))?>
   </select>
 
-> _(**Aurora** uses Inter for text and Space Grotesk for headings, bundled with the plugin. **Unraid default** keeps Unraid's own fonts, Clear Sans for text and headings and Bitstream for code, with everything else of the theme. The login page always uses the Aurora fonts.)_
+> _(**Aurora** uses Inter for text and Space Grotesk for headings, bundled with the plugin. **Unraid default** keeps Unraid's own fonts, Clear Sans for text and headings and Bitstream for code, with everything else of the theme. **Custom** lets you choose the fonts for text, headings and code yourself. The login page always uses the Aurora fonts.)_
+
+<?php
+require_once '/usr/local/emhttp/plugins/Aurora-Theme/include/FontsLib.php';
+$auroraUploadedFonts = array_keys(aurora_fonts());
+?>
+_(Custom fonts)_:
+: <div class="tft-fonts" id="tft-fonts"><label><span>_(Text)_</span><input type="text" name="font_text" list="tft-font-list" maxlength="60" placeholder="Inter" value="<?= htmlspecialchars($aurora['font_text'] ?? '') ?>"></label><label><span>_(Headings)_</span><input type="text" name="font_heading" list="tft-font-list" maxlength="60" placeholder="_(Same as text)_" value="<?= htmlspecialchars($aurora['font_heading'] ?? '') ?>"></label><label><span>_(Code)_</span><input type="text" name="font_mono" list="tft-font-list" maxlength="60" placeholder="_(System monospace)_" value="<?= htmlspecialchars($aurora['font_mono'] ?? '') ?>"></label><datalist id="tft-font-list"><?php foreach ($auroraUploadedFonts as $auroraFamily) echo '<option value="' . htmlspecialchars($auroraFamily) . '">'; ?></datalist><div class="tft-font-files"><span class="tft-font-label">_(Uploaded fonts)_</span><ul id="tft-font-files"><?php foreach ($auroraUploadedFonts as $auroraFamily) echo '<li><span>' . htmlspecialchars($auroraFamily) . '</span><button type="button" class="tft-font-delete" data-family="' . htmlspecialchars($auroraFamily) . '" title="' . aurora_te('Delete {0}', $auroraFamily) . '"><i class="fa fa-trash"></i></button></li>'; ?></ul><span class="tft-font-none" id="tft-font-none"<?= $auroraUploadedFonts ? ' hidden' : '' ?>>_(None yet)_</span></div><div class="tft-font-upload"><input type="file" id="tft-font-file" accept=".woff2,.woff,.ttf,.otf" aria-label="_(Font file)_"><input type="text" id="tft-font-name" maxlength="60" placeholder="_(Font name)_" aria-label="_(Font name)_"><input type="button" id="tft-font-send" value="_(Upload)_"></div><span class="tft-font-note" id="tft-font-note" role="status"></span></div>
+
+> _(For each part, type the name of a font installed on the computer or phone you open the webGUI on (such as `JetBrains Mono`), or upload a font file and use the name you give it. Uploaded fonts are kept on the flash drive and work on every device. Files can be WOFF2, WOFF, TTF or OTF, up to 2 MB each; a variable font covers every weight, a regular one is used for bold text too. Leave **Headings** empty to use the text font, and **Code** empty for the system's monospaced font. Uploading and deleting take effect at once; the three names take effect with **Apply**.)_
+
+<script>
+(function () {
+  // The texts of this script, in Unraid's language.
+  var text = <?= json_encode([
+      'uploading' => aurora_t('Uploading…'),
+      'uploaded' => aurora_t('{0} uploaded. Type its name above and press Apply.'),
+      'deleted' => aurora_t('{0} deleted.'),
+      'chooseFile' => aurora_t('Choose a font file first.'),
+      'failed' => aurora_t('That did not work.'),
+      'deleteTitle' => aurora_t('Delete {0}'),
+      'limitsTitle' => aurora_t('Good to know about custom fonts'),
+      'limits' => [
+          aurora_t('A font installed on your computer shows only on devices where it is installed too. An uploaded font shows on every device.'),
+          aurora_t('Font files can be WOFF2, WOFF, TTF or OTF, up to 2 MB each, and at most 20 fonts can be uploaded.'),
+          aurora_t('One file is used per font. If a font comes as separate files for bold and italic, its regular file is used for those too. A variable font (often "VariableFont" in the file name) covers every weight.'),
+          aurora_t('Parts of Unraid\'s own pages that name their fonts directly keep Inter, and the login page always uses the Aurora fonts.'),
+          aurora_t('The fonts take effect for everyone who opens the webGUI of this server.'),
+      ],
+      'ok' => aurora_t('OK'),
+      'upload' => aurora_t('Upload'),
+      'cancel' => aurora_t('Cancel'),
+  ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+  var url = '/plugins/Aurora-Theme/include/fonts.php';
+  var select = document.getElementById('tft-font');
+  var box = document.getElementById('tft-fonts');
+  var note = document.getElementById('tft-font-note');
+  var fileInput = document.getElementById('tft-font-file');
+  var nameInput = document.getElementById('tft-font-name');
+  var send = document.getElementById('tft-font-send');
+
+  /**
+   * The "Custom fonts" row (and its help) shows only while "Custom" is chosen.
+   */
+  function showRow() {
+    var row = box.closest('dl') || box.parentElement;
+    var hidden = select.value !== 'custom';
+    row.hidden = hidden;
+    var help = row.nextElementSibling;
+    if (help && help.tagName === 'BLOCKQUOTE') help.classList.toggle('tft-hidden', hidden);
+  }
+
+  /**
+   * Shows the uploaded fonts: the list with a delete button each, and the names offered in the
+   * three fields.
+   */
+  function showFonts(fonts) {
+    var list = document.getElementById('tft-font-files');
+    var options = document.getElementById('tft-font-list');
+    list.replaceChildren();
+    options.replaceChildren();
+    fonts.forEach(function (family) {
+      var item = document.createElement('li');
+      var label = document.createElement('span');
+      label.textContent = family;
+      var remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'tft-font-delete';
+      remove.dataset.family = family;
+      remove.title = text.deleteTitle.replace('{0}', family);
+      remove.innerHTML = '<i class="fa fa-trash"></i>';
+      item.append(label, remove);
+      list.append(item);
+      var option = document.createElement('option');
+      option.value = family;
+      options.append(option);
+    });
+    document.getElementById('tft-font-none').hidden = fonts.length > 0;
+  }
+
+  /**
+   * Sends one change of the uploaded fonts to fonts.php and shows the answer.
+   */
+  function post(fields, done) {
+    fields.csrf_token = window.csrf_token || '';
+    return fetch(url, { method: 'POST', credentials: 'same-origin', body: new URLSearchParams(fields) })
+      .then(function (response) { return response.json().catch(function () { return {}; }); })
+      .then(function (data) {
+        if (!Array.isArray(data.fonts)) throw new Error(data.error || text.failed);
+        showFonts(data.fonts);
+        note.textContent = done;
+      })
+      .catch(function (error) { note.textContent = error.message || text.failed; });
+  }
+
+  /**
+   * A name for a font from its file name, as a suggestion: without the extension and the usual
+   * "Regular" or "VariableFont" endings, hyphens and underscores as spaces.
+   */
+  function suggestName(fileName) {
+    return fileName.replace(/\.[^.]+$/, '').replace(/[-_ ]*(VariableFont.*|Variable|\[.*\]|Regular|Roman)$/i, '').replace(/[-_]+/g, ' ').replace(/[^A-Za-z0-9 .-]/g, '').trim();
+  }
+
+  /**
+   * Shows what custom fonts can and cannot do in Unraid's dialog. With onConfirm, the dialog has
+   * "Upload" and "Cancel" and onConfirm runs after "Upload"; without it, it only has "OK".
+   * Without Unraid's dialog (another Unraid version) the upload simply goes ahead.
+   */
+  function showLimits(onConfirm) {
+    if (typeof window.swal !== 'function') {
+      if (onConfirm) onConfirm();
+      return;
+    }
+    var escape = function (value) { var node = document.createElement('div'); node.textContent = value; return node.innerHTML; };
+    var html = '<ul class="tft-font-limits">' + text.limits.map(function (line) { return '<li>' + escape(line) + '</li>'; }).join('') + '</ul>';
+    window.swal({
+      title: text.limitsTitle,
+      text: html,
+      html: true,
+      type: 'info',
+      showCancelButton: Boolean(onConfirm),
+      confirmButtonText: onConfirm ? text.upload : text.ok,
+      cancelButtonText: text.cancel,
+    }, function (confirmed) {
+      if (confirmed && onConfirm) onConfirm();
+    });
+  }
+
+  select.addEventListener('change', function () {
+    showRow();
+    if (select.value === 'custom') showLimits();
+  });
+  fileInput.addEventListener('change', function () {
+    if (fileInput.files[0] && !nameInput.value.trim()) nameInput.value = suggestName(fileInput.files[0].name);
+  });
+  send.addEventListener('click', function () {
+    var file = fileInput.files[0];
+    if (!file) {
+      note.textContent = text.chooseFile;
+      return;
+    }
+    showLimits(function () { upload(file); });
+  });
+
+  /**
+   * Reads the chosen font file and sends it to fonts.php under the name in the name field (or
+   * one suggested from the file name).
+   */
+  function upload(file) {
+    var family = nameInput.value.trim() || suggestName(file.name);
+    var reader = new FileReader();
+    send.disabled = true;
+    note.textContent = text.uploading;
+    reader.onload = function () {
+      var data = String(reader.result).replace(/^data:[^,]*,/, '');
+      post({ action: 'upload', family: family, data: data }, text.uploaded.replace('{0}', family)).then(function () {
+        send.disabled = false;
+        if (note.textContent !== text.uploaded.replace('{0}', family)) return;
+        fileInput.value = '';
+        nameInput.value = '';
+      });
+    };
+    reader.onerror = function () {
+      send.disabled = false;
+      note.textContent = text.failed;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  box.addEventListener('click', function (event) {
+    var button = event.target.closest('.tft-font-delete');
+    if (!button) return;
+    button.disabled = true;
+    post({ action: 'delete', family: button.dataset.family }, text.deleted.replace('{0}', button.dataset.family));
+  });
+  showRow();
+})();
+</script>
 
 _(Navigation layout)_:
 : <select name="layout">

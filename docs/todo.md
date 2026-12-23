@@ -88,6 +88,14 @@
   - [ ] 4 new Chinese texts not reviewed.
 - **Done when:** released, and the reporter confirms the tile.
 
+## Custom fonts (#50)
+
+- **Status:** done on `feature/custom-fonts`, not yet on a real server.
+- **Reported:** JustinBayette, 2026-12-22: wants to use fonts such as JetBrains Mono.
+- **Done:** Fonts setting "Custom" with three names (`font_text`, `font_heading`, `font_mono`); each is a font installed on the viewing device or one uploaded on the settings page. `include/FontsLib.php` keeps uploads in `/boot/config/plugins/Aurora-Theme/fonts/` (SHA-1 file names, `fonts.json` maps names to files, checked by content, 2 MB, 20 fonts at most), `include/fonts.php` serves and takes them (URL-encoded base64, like group icons); `AuroraTheme.page` writes the @font-face rules and the font variables. The code font is one variable now, `--tp-font-mono` (eleven rules used to list it). Choosing "Custom" and each upload show the limits in Unraid's dialog (swal; Upload asks with Upload / Cancel; without swal the upload goes ahead). Checks: `plugin/test/fonts_lib.php`, the font part of `group_icons_stack.sh` (nginx with Unraid's login and csrf checks), `custom_fonts.sh` (settings page on the fake server: upload, Apply, pages use it, delete; Black, White, 390 px).
+- **Open:** Unraid's own parts that name its fonts directly (clear-sans, bitstream) keep Inter, as with the Aurora fonts. One file per font: a family with separate bold and italic files gets the regular file for all of them (a variable font avoids that). The new texts are English in es_ES and zh_CN until the translators add them.
+- **Done when:** checked on the test VM with a real font file, then released.
+
 ## Docker tab: "Ungrouped" closes after a container action
 
 - **Status:** fixed in the stable release after 2026.12.19.1213 (broken in 2026.12.19.1213).

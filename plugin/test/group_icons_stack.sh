@@ -105,6 +105,24 @@ check "fetch a web page: refused" "$(post group-icons.php --data-urlencode actio
 check "fetch file://: refused" "$(post group-icons.php --data-urlencode action=fetch --data-urlencode url=file:///etc/passwd)" '{"error":"Enter a web address that starts with http:\/\/ or https:\/\/."}'
 saved=$(post docker-groups.php --data-urlencode "groups=[{\"name\":\"Media\",\"containers\":[],\"icon\":\"upload:$sha.png\"},{\"name\":\"Bad\",\"containers\":[],\"icon\":\"https://example.com/x.png\"}]")
 check "groups saved with the valid icon only" "$saved" "{\"groups\":[{\"name\":\"Media\",\"containers\":[],\"icon\":\"upload:$sha.png\"},{\"name\":\"Bad\",\"containers\":[]}]}"
+# Custom fonts (#50): fonts.php takes uploads the same way, as URL-encoded base64.
+fonts=$work/boot/config/plugins/Aurora-Theme/fonts
+font=$work/font.woff2
+{ printf 'wOF2'; head -c 1000 /dev/urandom; } >"$font"
+fontsha=$(sha1sum "$font" | cut -c1-40)
+check "font upload" "$(post fonts.php --data-urlencode action=upload --data-urlencode 'family=Fixture Mono' --data-urlencode "data=$(base64 -w0 "$font")")" '{"fonts":["Fixture Mono"]}'
+check "font stored on the flash drive" "$(ls "$fonts" | sort | tr '\n' ' ')" "$fontsha.woff2 fonts.json "
+check "font served" "$(curl -s -b "$cookie" "$base/fonts.php?file=$fontsha.woff2" | cmp -s - "$font" && echo same)" "same"
+check "font served as a font only" "$(curl -s -o /dev/null -D - -b "$cookie" "$base/fonts.php?file=$fontsha.woff2" | grep -ciE '^(content-type: font/woff2|x-content-type-options: nosniff|content-security-policy: default-src .none.; sandbox)')" "3"
+check "font list" "$(curl -s -b "$cookie" "$base/fonts.php")" '{"fonts":["Fixture Mono"]}'
+check "font not logged in: nothing" "$(curl -s -o /dev/null -w '%{http_code}' "$base/fonts.php?file=$fontsha.woff2")" "401"
+check "font without csrf_token: refused" "$(NO_TOKEN=1 post fonts.php --data-urlencode action=upload --data-urlencode family=Other --data-urlencode "data=$(base64 -w0 "$font")" | grep -c '"fonts"')" "0"
+check "font: not a font refused" "$(post fonts.php --data-urlencode action=upload --data-urlencode family=Picture --data-urlencode "data=$(base64 -w0 "$png")")" '{"error":"This is not a WOFF2, WOFF, TTF or OTF font file."}'
+check "font over 2 MB: refused" "$({ printf 'wOF2'; head -c 2200000 /dev/zero; } | base64 -w0 | sed 's/^/action=upload\&family=Huge\&data=/' | curl -s -m 30 -b "$cookie" --data-urlencode "csrf_token=$token" --data @- "$base/fonts.php")" '{"error":"The font file is larger than 2 MB."}'
+check "font: a path is not served" "$(curl -s -o /dev/null -w '%{http_code}' -b "$cookie" "$base/fonts.php?file=../fonts/fonts.json")" "404"
+check "font deleted" "$(post fonts.php --data-urlencode action=delete --data-urlencode 'family=Fixture Mono')" '{"fonts":[]}'
+check "font file gone" "$(ls "$fonts" | grep -c woff2)" "0"
+
 check "no PHP warnings" "$(docker logs "$name-php" 2>&1 | grep -ciE 'php (warning|notice|fatal)')" "0"
 
 # The browser: group_icons.mjs against this server (its groups need the uploaded icon above).
