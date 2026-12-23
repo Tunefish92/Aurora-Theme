@@ -1,7 +1,8 @@
 // Custom fonts (#50) end to end; run by custom_fonts.sh against the fake Unraid server. On the
-// settings page: the "Custom fonts" row shows only with "Custom" chosen; a font file uploaded
-// there (one of Aurora's own, under a made-up file name) appears in the list with the name
-// suggested from its file name; with that name as the text and code font and Apply, the pages
+// settings page: the "Custom fonts" row shows only with "Custom" chosen, and choosing it and each
+// upload first show what custom fonts can and cannot do (Cancel there uploads nothing); a font
+// file uploaded there (one of Aurora's own, under a made-up file name) appears in the list with
+// the name suggested from its file name; with that name as the text and code font and Apply, the pages
 // load it from the flash drive and use it for text, headings (none chosen) and code; deleting
 // it empties the list. Also checks the row at phone width and that no script errors happen.
 //
@@ -72,12 +73,34 @@ try {
     expect(!(await row.isVisible()), 'the Custom fonts row shows while "Aurora" is chosen');
     await tab.selectOption('#tft-font', 'custom');
     expect(await row.isVisible(), 'the Custom fonts row does not show after choosing "Custom"');
+    // Choosing "Custom" explains the limits in Unraid's dialog, with an OK button only.
+    const dialog = tab.locator('.sweet-alert.showSweetAlert, .sweet-alert.visible');
+    await dialog.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+    const limits = await tab.locator('.sweet-alert ul.tft-font-limits li').allTextContents();
+    expect(limits.length === 5 && limits.some(line => line.includes('2 MB')) && limits.some(line => /variable font/i.test(line)), `choosing "Custom" shows the limits [${limits.join(' | ')}]`);
+    expect(!(await tab.locator('.sweet-alert button.cancel').isVisible()), 'the limits dialog after choosing "Custom" has a Cancel button');
+    if (shots) {
+        fs.mkdirSync(shots, { recursive: true });
+        await tab.screenshot({ path: path.join(shots, `custom-fonts-limits-${theme}.png`) });
+    }
+    await tab.click('.sweet-alert button.confirm');
+    await dialog.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     expect(await tab.locator('#tft-font-none').isVisible(), '"None yet" does not show without uploaded fonts');
 
     // Upload: the name is suggested from the file name.
     await tab.setInputFiles('#tft-font-file', fontFile);
     expect(await tab.inputValue('#tft-font-name') === 'Fixture Sans', `the suggested name is "${await tab.inputValue('#tft-font-name')}", not "Fixture Sans"`);
+    // Upload asks first, with the same limits: Cancel uploads nothing, Upload goes ahead.
     await tab.click('#tft-font-send');
+    await dialog.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+    expect((await tab.locator('.sweet-alert ul.tft-font-limits li').count()) === 5, 'Upload does not show the limits first');
+    await tab.click('.sweet-alert button.cancel');
+    await dialog.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+    await tab.waitForTimeout(500);
+    expect(!(await tab.locator('#tft-font-files li').count()), 'Cancel in the limits dialog still uploaded the font');
+    await tab.click('#tft-font-send');
+    await dialog.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+    await tab.click('.sweet-alert button.confirm');
     await tab.locator('#tft-font-files li').first().waitFor({ timeout: 10000 }).catch(() => {});
     const listed = await tab.locator('#tft-font-files li span').allTextContents();
     expect(listed.join() === 'Fixture Sans', `after the upload the list shows [${listed}]`);
@@ -88,7 +111,6 @@ try {
     await tab.fill('input[name="font_text"]', 'Fixture Sans');
     await tab.fill('input[name="font_mono"]', 'fixture sans');
     if (shots) {
-        fs.mkdirSync(shots, { recursive: true });
         await row.screenshot({ path: path.join(shots, `custom-fonts-settings-${theme}.png`) });
     }
     const apply = tab.locator('input[name="#apply"]');

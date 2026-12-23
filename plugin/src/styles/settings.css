@@ -508,6 +508,17 @@ blockquote.tft-hidden {
     }
 }
 
+.sweet-alert ul.tft-font-limits {
+    margin: 0.8rem 0 0;
+    padding-left: 1.8rem;
+    text-align: left;
+}
+
+.sweet-alert ul.tft-font-limits li {
+    margin: 0 0 0.6rem;
+    line-height: 1.45;
+}
+
 /* ---- Automatic update schedule: frequency, weekday and time in one row */
 .tft-schedule {
     display: flex;

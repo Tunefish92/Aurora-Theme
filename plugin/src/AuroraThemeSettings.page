@@ -73,6 +73,17 @@ _(Custom fonts)_:
       'chooseFile' => aurora_t('Choose a font file first.'),
       'failed' => aurora_t('That did not work.'),
       'deleteTitle' => aurora_t('Delete {0}'),
+      'limitsTitle' => aurora_t('Good to know about custom fonts'),
+      'limits' => [
+          aurora_t('A font installed on your computer shows only on devices where it is installed too. An uploaded font shows on every device.'),
+          aurora_t('Font files can be WOFF2, WOFF, TTF or OTF, up to 2 MB each, and at most 20 fonts can be uploaded.'),
+          aurora_t('One file is used per font. If a font comes as separate files for bold and italic, its regular file is used for those too. A variable font (often "VariableFont" in the file name) covers every weight.'),
+          aurora_t('Parts of Unraid\'s own pages that name their fonts directly keep Inter, and the login page always uses the Aurora fonts.'),
+          aurora_t('The fonts take effect for everyone who opens the webGUI of this server.'),
+      ],
+      'ok' => aurora_t('OK'),
+      'upload' => aurora_t('Upload'),
+      'cancel' => aurora_t('Cancel'),
   ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
   var url = '/plugins/Aurora-Theme/include/fonts.php';
   var select = document.getElementById('tft-font');
@@ -144,7 +155,35 @@ _(Custom fonts)_:
     return fileName.replace(/\.[^.]+$/, '').replace(/[-_ ]*(VariableFont.*|Variable|\[.*\]|Regular|Roman)$/i, '').replace(/[-_]+/g, ' ').replace(/[^A-Za-z0-9 .-]/g, '').trim();
   }
 
-  select.addEventListener('change', showRow);
+  /**
+   * Shows what custom fonts can and cannot do in Unraid's dialog. With onConfirm, the dialog has
+   * "Upload" and "Cancel" and onConfirm runs after "Upload"; without it, it only has "OK".
+   * Without Unraid's dialog (another Unraid version) the upload simply goes ahead.
+   */
+  function showLimits(onConfirm) {
+    if (typeof window.swal !== 'function') {
+      if (onConfirm) onConfirm();
+      return;
+    }
+    var escape = function (value) { var node = document.createElement('div'); node.textContent = value; return node.innerHTML; };
+    var html = '<ul class="tft-font-limits">' + text.limits.map(function (line) { return '<li>' + escape(line) + '</li>'; }).join('') + '</ul>';
+    window.swal({
+      title: text.limitsTitle,
+      text: html,
+      html: true,
+      type: 'info',
+      showCancelButton: Boolean(onConfirm),
+      confirmButtonText: onConfirm ? text.upload : text.ok,
+      cancelButtonText: text.cancel,
+    }, function (confirmed) {
+      if (confirmed && onConfirm) onConfirm();
+    });
+  }
+
+  select.addEventListener('change', function () {
+    showRow();
+    if (select.value === 'custom') showLimits();
+  });
   fileInput.addEventListener('change', function () {
     if (fileInput.files[0] && !nameInput.value.trim()) nameInput.value = suggestName(fileInput.files[0].name);
   });
@@ -154,6 +193,14 @@ _(Custom fonts)_:
       note.textContent = text.chooseFile;
       return;
     }
+    showLimits(function () { upload(file); });
+  });
+
+  /**
+   * Reads the chosen font file and sends it to fonts.php under the name in the name field (or
+   * one suggested from the file name).
+   */
+  function upload(file) {
     var family = nameInput.value.trim() || suggestName(file.name);
     var reader = new FileReader();
     send.disabled = true;
@@ -172,7 +219,8 @@ _(Custom fonts)_:
       note.textContent = text.failed;
     };
     reader.readAsDataURL(file);
-  });
+  }
+
   box.addEventListener('click', function (event) {
     var button = event.target.closest('.tft-font-delete');
     if (!button) return;
