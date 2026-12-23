@@ -32,6 +32,18 @@ export const PLUGINS = {
     fv3: { dir: 'folder.view3', src: process.env.FV3 + '/src/folder.view3/usr/local/emhttp/plugins/folder.view3', config: '/boot/config/plugins/folder.view3' },
     fvplus: { dir: 'folderview.plus', src: process.env.FVP + '/src/folderview.plus/usr/local/emhttp/plugins/folderview.plus', config: '/boot/config/plugins/folderview.plus' },
 };
+/**
+ * FolderView Plus's version from its .plg, as its installer writes it to the config folder. Since
+ * 2026.12.18 FolderView Plus refuses to read or write its configuration ("configuration is busy")
+ * while that file is missing, so the fake server must write it like a real install does.
+ */
+const fvplusVersion = () => {
+    try {
+        return fs.readFileSync(process.env.FVP + '/folderview.plus.plg', 'utf8').match(/<!ENTITY version "([^"]+)">/)?.[1] || '2000.01.01';
+    } catch {
+        return '2000.01.01';
+    }
+};
 const ICONS = ['default.png', 'disk.png', 'explore.png', 'directory.png', 'cdrom.png'];
 
 /**
@@ -185,6 +197,7 @@ export function applyScenario(scenario) {
             if (scenario.folderOrder) write(`${plugin.config}/order-docker.json`, JSON.stringify(scenario.folderOrder));
             if (scenario.fv3Autostart) write(`${plugin.config}/autostart.json`, JSON.stringify(scenario.fv3Autostart));
         } else {
+            write(`${plugin.config}/version`, fvplusVersion() + '\n');
             write(`${plugin.config}/docker.prefs.json`, JSON.stringify({ setupWizardCompleted: true, ...(scenario.pluginSettings || {}) }));
             write(`${plugin.config}/vm.prefs.json`, JSON.stringify({ setupWizardCompleted: true }));
         }
