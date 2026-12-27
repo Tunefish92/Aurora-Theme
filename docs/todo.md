@@ -105,6 +105,14 @@
 - **Open:** Unraid's own parts that name its fonts directly (clear-sans, bitstream) keep Inter, as with the Aurora fonts. One file per font: a family with separate bold and italic files gets the regular file for all of them (a variable font avoids that). The new texts are English in es_ES and zh_CN until the translators add them.
 - **Done when:** checked on the test VM with a real font file, then released.
 
+## Main: Used and Free values cut off ("7.44 TE") (#52)
+
+- **Status:** fixed on `fix/usage-values-clipped`, not yet on a real server or phone.
+- **Reported:** fiservedpi, 2026-12-23 (Unraid 7.4.1, Aurora 2026.12.19.1356, Black, top bar, Edge on a phone): the Used and Free columns on Main read "7.44 TE", "562 GE".
+- **Cause:** Unraid's device tables (`table.unraid.disk_status`) use a fixed layout and `overflow: hidden` on every cell; Aurora gave the usage box `min-width: 8rem`, wider than the 7% Used / Free columns (about 7.2rem on a phone, less next to the sidebar), and kept Unraid's 6px right padding on the right-aligned value. The value ran past the cell and lost its last letters. Same at tablets (768-1024 px) and in the sidebar layout up to 1440 px. Unassigned Devices' tables are not affected (automatic layout, nothing hidden).
+- **Done:** in `table.disk_status` the usage box has no minimum width, the value no padding and no wrapping, and the last two header cells (Used, Free) are 8.8rem wide. While checking the other pages: the Dashboard's array and pool tiles left the utilization bar 12-15px long when two tiles stand side by side (768-1023 px, and 1024-1279 px beside the open sidebar); the narrow column split that phones had now comes from variables (`--tp-dash-*`) that those widths set too. Check: `plugin/test/usage_values.mjs` (Main tables, a UD table, the Dashboard array tile and CPU load at 360-1920 px, top bar and sidebar); the old code fails it at every width up to 1440 px.
+- **Done when:** released and the reporter confirms.
+
 ## Docker tab: "Ungrouped" closes after a container action
 
 - **Status:** fixed in the stable release after 2026.12.19.1213 (broken in 2026.12.19.1213).

@@ -141,6 +141,15 @@ jobs:
           node plugin/test/plugins_table.mjs
           THEME=white node plugin/test/plugins_table.mjs
 
+      # Main and Dashboard: the values beside the usage bars show in full at every width (#52).
+      - name: Check usage values
+        if: matrix.plugin == 'fvplus'
+        env:
+          UNRAID_WEBGUI: ${{ runner.temp }}/webgui
+        run: |
+          node plugin/test/usage_values.mjs
+          THEME=white node plugin/test/usage_values.mjs
+
       # Group icons (#40): the browser side on FolderView3's host pages, the server side in PHP
       # (the runner image brings PHP 8.3), and both through a server set up like Unraid's
       # (nginx with Unraid's login check, PHP-FPM with its csrf check; Docker).

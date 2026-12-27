@@ -1654,40 +1654,6 @@
             min-width: 0;
         }
 
-        /* Array and pool tiles: Unraid gives the four value columns 18% each (as min- and
-           max-width), which cut off "healthy" and "Utilization". SMART shows only its thumb
-           (the text is its tooltip), so status ("standby", a pool member's state) and
-           utilization (its value and bar) get the room. Only the list rows: the first row
-           holds the tile header. */
-        table.dashboard > tbody:is(#array_list, [id^="pool_list"]) > tr:not(:first-child) > td > span:nth-child(1) {
-            min-width: 25%;
-            max-width: 25%;
-        }
-
-        table.dashboard > tbody:is(#array_list, [id^="pool_list"]) > tr:not(:first-child) > td > span:nth-child(2) {
-            min-width: 25%;
-            max-width: 25%;
-        }
-
-        table.dashboard > tbody:is(#array_list, [id^="pool_list"]) > tr:not(:first-child) > td > span:nth-child(3) {
-            min-width: 12%;
-            max-width: 12%;
-        }
-
-        table.dashboard > tbody:is(#array_list, [id^="pool_list"]) > tr:not(:first-child) > td > span:nth-child(4) {
-            min-width: 13%;
-            max-width: 13%;
-        }
-
-        table.dashboard > tbody:is(#array_list, [id^="pool_list"]) > tr:not(:first-child) > td > span:nth-child(5) {
-            min-width: 25%;
-            max-width: 25%;
-        }
-
-        table.dashboard > tbody:is(#array_list, [id^="pool_list"]) [id^="text-"] {
-            display: none;
-        }
-
         /* Shares and Users tiles (name, description and two short columns; other tiles with a
            header row, such as plugin tiles, keep theirs): the description gives up room so the
            last two columns fit. */
@@ -1704,6 +1670,65 @@
         table.dashboard > tbody:has(> tr.header > td > span.w26 + span.w44 + span.w18 + span:not([class])) > tr:not(:first-child) > td > span:nth-child(3) {
             min-width: 21%;
             max-width: 21%;
+        }
+    }
+
+    /* Array and pool tiles: Unraid gives the four value columns 18% each (as min- and
+       max-width). In a narrow tile that cut off "healthy" and "Utilization" and left the usage
+       bar a few pixels long. There SMART shows only its thumb (the text is its tooltip), so
+       status ("standby", a pool member's state) and utilization (its value and bar) get the
+       room. A tile is narrow on a phone, when two tiles stand side by side on a tablet, and
+       beside the open sidebar; those layouts set the variables below, all others keep
+       Unraid's widths. Only the list rows: the first row holds the tile header. */
+    table.dashboard > tbody:is(#array_list, [id^="pool_list"]) > tr:not(:first-child) > td > span:nth-child(1) {
+        min-width: var(--tp-dash-device, 26%);
+        max-width: var(--tp-dash-device, 26%);
+    }
+
+    table.dashboard > tbody:is(#array_list, [id^="pool_list"]) > tr:not(:first-child) > td > span:nth-child(2) {
+        min-width: var(--tp-dash-status, 18%);
+        max-width: var(--tp-dash-status, 18%);
+    }
+
+    table.dashboard > tbody:is(#array_list, [id^="pool_list"]) > tr:not(:first-child) > td > span:nth-child(3) {
+        min-width: var(--tp-dash-temp, 18%);
+        max-width: var(--tp-dash-temp, 18%);
+    }
+
+    table.dashboard > tbody:is(#array_list, [id^="pool_list"]) > tr:not(:first-child) > td > span:nth-child(4) {
+        min-width: var(--tp-dash-smart, 18%);
+        max-width: var(--tp-dash-smart, 18%);
+    }
+
+    table.dashboard > tbody:is(#array_list, [id^="pool_list"]) > tr:not(:first-child) > td > span:nth-child(5) {
+        min-width: var(--tp-dash-usage, 18%);
+        max-width: var(--tp-dash-usage, 18%);
+    }
+
+    table.dashboard > tbody:is(#array_list, [id^="pool_list"]) [id^="text-"] {
+        display: var(--tp-dash-smart-text, inline);
+    }
+
+    /* Narrow tiles: one column on a phone, two side by side on a tablet (Unraid's grid from
+       768px). */
+    @media (max-width: 599px), (min-width: 768px) and (max-width: 1023px) {
+        --tp-dash-device: 25%;
+        --tp-dash-status: 25%;
+        --tp-dash-temp: 12%;
+        --tp-dash-smart: 13%;
+        --tp-dash-usage: 25%;
+        --tp-dash-smart-text: none;
+    }
+
+    /* Two tiles side by side next to the open sidebar. */
+    @media (min-width: 1024px) and (max-width: 1279px) {
+        &.tp-sidebar:not(.tp-sidebar-collapsed) {
+            --tp-dash-device: 25%;
+            --tp-dash-status: 25%;
+            --tp-dash-temp: 12%;
+            --tp-dash-smart: 13%;
+            --tp-dash-usage: 25%;
+            --tp-dash-smart-text: none;
         }
     }
 
@@ -2118,12 +2143,25 @@
         position: relative;
         top: 0;
         display: block;
+        padding-right: 0;
         color: var(--tp-text);
         font-size: 1.25rem;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
         line-height: 1.5;
+        white-space: nowrap;
         text-align: right;
+    }
+
+    /* Unraid's device tables have a fixed layout and cut off whatever does not fit a cell, so
+       the value and its bar keep to the cell, and the Used and Free columns (the last two) are
+       wide enough for the widest value ("17,98 TB"): "7.44 TB" read "7.44 TE" (#52). */
+    table.disk_status .usage-disk:not(.sys, .mm) {
+        min-width: 0;
+    }
+
+    table.disk_status thead tr:first-child > td:nth-last-child(-n + 2) {
+        width: 8.8rem;
     }
 
     /* Array usage in the menu (Display Settings, "Show array utilization indicator"), first
