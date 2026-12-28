@@ -3148,6 +3148,17 @@
         content: "\f1f8";
     }
 
+    /* File manager editor (Browse, open a text file): Unraid tells Ace to use "bitstream",
+       which the theme points at Inter. Ace places the cursor as if every letter were as wide as
+       the one it measured, so with Inter's letters the cursor drifted right of the clicked
+       letter, further along the line (#53). Ace writes the font into the editor's style
+       attribute, hence !important; editors of other plugins with a font of their own keep it. */
+    .ace_editor[style*="bitstream"] {
+        font-family: var(--tp-font-mono) !important;
+        letter-spacing: 0;
+        font-variant-ligatures: none;
+    }
+
     /* ======================================================================
        Command output in settings forms (btrfs device stats, filesystem usage, balance status
        on a disk's page, ...): monospaced, so the columns line up, in an inset panel. Unraid sets

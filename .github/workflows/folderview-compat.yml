@@ -150,6 +150,17 @@ jobs:
           node plugin/test/usage_values.mjs
           THEME=white node plugin/test/usage_values.mjs
 
+      # File manager editor: the cursor stays on the clicked letter (#53). The reporter used
+      # Firefox, so the check runs in Chromium and Firefox.
+      - name: Check file editor
+        if: matrix.plugin == 'fvplus'
+        env:
+          UNRAID_WEBGUI: ${{ runner.temp }}/webgui
+        run: |
+          npx playwright install --with-deps firefox
+          node plugin/test/file_editor.mjs
+          THEME=white node plugin/test/file_editor.mjs
+
       # Group icons (#40): the browser side on FolderView3's host pages, the server side in PHP
       # (the runner image brings PHP 8.3), and both through a server set up like Unraid's
       # (nginx with Unraid's login check, PHP-FPM with its csrf check; Docker).
